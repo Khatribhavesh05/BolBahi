@@ -13,7 +13,7 @@ from typing import Any
 
 from audiobook import Audiobook
 from closing import closing_for
-from commands import NO, REPEAT, STOP, YES, match
+from commands import CAMERA, NO, REPEAT, STOP, YES, match
 from documents import Document, chunk, safe_to_say, scam_flags, warn_unasked
 from language import EXTRA_LANGUAGES, Language
 from languages import find_language, needs_translation, source_language
@@ -65,6 +65,7 @@ class ConversationFlow:
         self._just_resolved = False
         # What was said last, for "dobara sunao": ("reading",), ("text", text) or ("keys", parts)
         self._last: tuple | None = None
+        self._camera_open = False  # the page's camera was opened by voice and not yet used
 
     # Set by the agent: called when the user's own words changed the reply language.
     language_changed: Callable[[str], Any] = staticmethod(lambda _: None)
@@ -140,6 +141,7 @@ class ConversationFlow:
         )
         self._just_resolved = False
         self._last = None
+        self._camera_open = False
         self._show_reader()
         keys: list[str] = [f"ready_{document.doc_type}"]
         if document.truncated:
@@ -291,6 +293,9 @@ class ConversationFlow:
         if intent == REPEAT:
             self.repeat()
             return True
+        if intent == CAMERA:
+            self.take_photo()
+            return True
         if self._offer and intent in (YES, NO):
             self._offer_off()
             self._just_resolved = True
@@ -337,6 +342,25 @@ class ConversationFlow:
             self._last = ("text", text)
             self._say(text, False)
 
+    def take_photo(self) -> None:
+        """"Photo lo": the page opens its camera; a second time it takes the picture. Those lines
+        are not recorded, so "dobara sunao" never repeats them."""
+        if self.stopped:
+            return
+        self._offer_off()  # a new request: the yes or no waiting is dropped
+        if self._camera_open:
+            self._say_quietly("photo_taking")
+            self._push("drishti.camera", {"action": "capture"})
+        else:
+            self._camera_open = True
+            self._say_quietly("camera_open")
+            self._push("drishti.camera", {"action": "open"})
+
+    def _say_quietly(self, key: str) -> None:
+        kept = self._last
+        self.speak(key)
+        self._last = kept
+
     def repeat(self) -> None:
         """"Dobara sunao": the last thing said again. Reading goes on from the chunk that was cut
         off, because the audiobook keeps its place."""
@@ -351,9 +375,7 @@ class ConversationFlow:
         elif last and last[0] == "keys":
             self.speak(*last[1])
         else:
-            kept = self._last
-            self.speak("nothing_to_repeat")
-            self._last = kept  # the line is not something to repeat
+            self._say_quietly("nothing_to_repeat")  # the line is not something to repeat
 
     async def _scam(self, text: str, document: Document | None) -> None:
         found = set(scam_flags(text))

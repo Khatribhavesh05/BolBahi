@@ -14,6 +14,14 @@ STOP = "stop"
 YES = "yes"
 NO = "no"
 REPEAT = "repeat"
+CAMERA = "camera"
+
+# "photo lo": open the camera on the page, or take the picture if it is already open.
+CAMERA_WORDS = phrases(
+    "photo lo", "photo lijiye", "photo lijie", "photo le lo", "photo le lijiye", "camera kholo",
+    "camera kholiye", "camera chalu karo", "photo kheecho", "photo khicho",
+    "फ़ोटो लो", "फोटो लो", "फ़ोटो लीजिए", "फोटो लीजिए", "कैमरा खोलो", "कैमरा खोलिए",
+)
 
 # "wahi dobara sunao": say the last thing again. Only as the whole utterance.
 REPEAT_WORDS = phrases(
@@ -43,4 +51,6 @@ def match(text: str, *, offering: bool, just_resolved: bool, reading: bool) -> s
             return action
     if utterance(text) in REPEAT_WORDS:
         return REPEAT
+    if utterance(text) in CAMERA_WORDS:
+        return CAMERA
     return None

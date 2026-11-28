@@ -282,3 +282,34 @@ async def test_dobara_sunao_with_nothing_said_says_so_and_keeps_nothing():
     assert call.flow.handle_turn("dobara sunao") is True
     assert await call.last() == line("nothing_to_repeat", "hinglish")
     assert call.flow._last is None
+
+
+async def test_photo_lo_opens_the_page_camera_then_takes_the_picture():
+    call = Call()
+    call.load()
+    await call.settle()
+    assert call.flow.handle_turn("photo lo") is True
+    await call.settle()
+    assert call.pushes("drishti.camera") == [{"action": "open"}]
+    assert await call.last() == line("camera_open", "hinglish")
+    assert call.flow.handle_turn("photo lo") is True
+    assert call.pushes("drishti.camera")[-1] == {"action": "capture"}
+
+
+async def test_photo_lo_drops_a_waiting_question():
+    call = Call()
+    call.load()
+    call.flow.handle_turn("photo lo")
+    assert not call.flow.offering
+
+
+async def test_camera_lines_are_not_repeated_by_dobara_sunao():
+    call = Call(answer="Aakhri taarikh 15 May hai.")
+    call.load()
+    call.flow.answer("last date kya hai")
+    await call.settle()
+    call.flow.handle_turn("photo lo")
+    await call.settle()
+    call.flow.handle_turn("dobara sunao")
+    await call.settle()
+    assert await call.last() == "Aakhri taarikh 15 May hai."

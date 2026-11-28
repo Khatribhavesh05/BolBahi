@@ -56,3 +56,12 @@ def test_repeat_works_while_a_question_waits():
 
 def test_repeat_inside_a_sentence_is_not_a_command():
     assert m("mujhe dobara ek bill ke baare mein batao") is None
+
+
+@pytest.mark.parametrize("text", ["photo lo", "Photo lijiye", "camera kholo", "फ़ोटो लो"])
+def test_photo_words(text):
+    assert m(text) == "camera"
+
+
+def test_photo_works_while_a_question_waits():
+    assert m("photo lo", offering=True) == "camera"
