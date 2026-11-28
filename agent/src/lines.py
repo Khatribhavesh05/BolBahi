@@ -94,6 +94,11 @@ LINES: dict[str, dict[Language, str]] = {
     },
     "ask_doctor": {"en": "Please confirm with a doctor.", "hi": "डॉक्टर से कन्फर्म करें।", "hinglish": "Doctor se confirm karein."},
     # ---- yes or no ------------------------------------------------------------------------------
+    "nothing_to_repeat": {
+        "en": "There is nothing to repeat yet. Tell me what you need.",
+        "hi": "अभी दोहराने के लिए कुछ नहीं है। बताइए, क्या चाहिए?",
+        "hinglish": "Abhi dohraane ke liye kuch nahi hai. Bataiye, kya chahiye?",
+    },
     "nothing_waiting": {
         "en": "Nothing is waiting for a yes or no. Tell me what you need.",
         "hi": "अभी किसी हाँ या ना का इंतज़ार नहीं है। बताइए, क्या चाहिए?",

@@ -253,3 +253,32 @@ async def test_the_model_never_sees_an_otp_to_explain():
 async def test_a_translation_must_keep_the_numbers(translated, used):
     call = Call(translate=translated)
     assert (await call.flow.reader.translate("Amount 1240", "ta") is not None) is used
+
+
+async def test_dobara_sunao_says_the_last_answer_again():
+    call = Call(answer="Aakhri taarikh 15 May hai.")
+    call.load()
+    call.flow.answer("last date kya hai")
+    await call.settle()
+    assert call.flow.handle_turn("dobara sunao") is True
+    await call.settle()
+    assert await call.last() == "Aakhri taarikh 15 May hai."
+
+
+async def test_dobara_sunao_says_the_last_fixed_line_again():
+    call = Call()
+    call.load()
+    await call.settle()
+    assert call.flow.handle_turn("dobara sunao") is True
+    assert line("offer_explain", "hinglish") in await call.last()
+    assert call.flow.offering  # the question is still open
+    assert call.flow.handle_turn("haan") is True
+    await call.settle()
+    assert await call.last() == "Bijli ka bill hai, 1240 rupaye."
+
+
+async def test_dobara_sunao_with_nothing_said_says_so_and_keeps_nothing():
+    call = Call()
+    assert call.flow.handle_turn("dobara sunao") is True
+    assert await call.last() == line("nothing_to_repeat", "hinglish")
+    assert call.flow._last is None

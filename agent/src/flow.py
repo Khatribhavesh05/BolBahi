@@ -13,7 +13,7 @@ from typing import Any
 
 from audiobook import Audiobook
 from closing import closing_for
-from commands import NO, STOP, YES, match
+from commands import NO, REPEAT, STOP, YES, match
 from documents import Document, chunk, safe_to_say, scam_flags, warn_unasked
 from language import EXTRA_LANGUAGES, Language
 from languages import find_language, needs_translation, source_language
@@ -63,6 +63,8 @@ class ConversationFlow:
         self.stopped = False
         # True from a yes or no until the user says something else
         self._just_resolved = False
+        # What was said last, for "dobara sunao": ("reading",), ("text", text) or ("keys", parts)
+        self._last: tuple | None = None
 
     # Set by the agent: called when the user's own words changed the reply language.
     language_changed: Callable[[str], Any] = staticmethod(lambda _: None)
@@ -102,6 +104,7 @@ class ConversationFlow:
         """Say fixed lines, one after the other, as one reply."""
         language = self._language()
         parts = [(k, {}) if isinstance(k, str) else k for k in keys]
+        self._last = ("keys", keys)
         if language not in EXTRA_LANGUAGES:
             return self._say(" ".join(line(k, language, **v) for k, v in parts), True)
 
@@ -113,6 +116,10 @@ class ConversationFlow:
 
     # ---- the document ------------------------------------------------------------------------
 
+    def _book_say(self, words: AsyncIterator[str]) -> Any:
+        self._last = ("reading",)
+        return self._say(words, False)
+
     def load(self, document: Document, position: int = 0, rate: float = 1.0, action: str = "") -> None:
         """A new document from the page. `action` is what its button asked for, if anything."""
         if self.stopped:
@@ -123,7 +130,7 @@ class ConversationFlow:
         self._said_untranslated = False
         self.book = Audiobook(
             chunk(document.text),
-            say=lambda words: self._say(words, False),
+            say=self._book_say,
             prepare=self._prepare,
             set_pace=self._set_pace,
             changed=self._show_reader,
@@ -132,6 +139,7 @@ class ConversationFlow:
             rate=rate,
         )
         self._just_resolved = False
+        self._last = None
         self._show_reader()
         keys: list[str] = [f"ready_{document.doc_type}"]
         if document.truncated:
@@ -280,6 +288,9 @@ class ConversationFlow:
         if intent == STOP:
             self.stop()
             return True
+        if intent == REPEAT:
+            self.repeat()
+            return True
         if self._offer and intent in (YES, NO):
             self._offer_off()
             self._just_resolved = True
@@ -323,7 +334,26 @@ class ConversationFlow:
             self.speak("failed")
         else:
             self._push("drishti.answer", {"text": text})
+            self._last = ("text", text)
             self._say(text, False)
+
+    def repeat(self) -> None:
+        """"Dobara sunao": the last thing said again. Reading goes on from the chunk that was cut
+        off, because the audiobook keeps its place."""
+        if self.stopped:
+            return
+        last = self._last
+        if last and last[0] == "reading" and self.book is not None:
+            self._cancel_task()
+            self.book.play()
+        elif last and last[0] == "text":
+            self._say(last[1], False)
+        elif last and last[0] == "keys":
+            self.speak(*last[1])
+        else:
+            kept = self._last
+            self.speak("nothing_to_repeat")
+            self._last = kept  # the line is not something to repeat
 
     async def _scam(self, text: str, document: Document | None) -> None:
         found = set(scam_flags(text))

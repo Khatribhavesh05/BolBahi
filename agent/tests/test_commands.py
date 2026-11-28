@@ -43,3 +43,16 @@ def test_reading_command_not_taken_while_a_question_waits():
 def test_whole_utterance_only():
     assert m("bas itna hi", reading=True) is None
     assert m("mujhe aage ka sochna hai", reading=True) is None
+
+
+@pytest.mark.parametrize("text", ["dobara sunao", "Wahi dobara sunao", "repeat that", "दोबारा सुनाओ"])
+def test_repeat_is_a_whole_command(text):
+    assert m(text) == "repeat"
+
+
+def test_repeat_works_while_a_question_waits():
+    assert m("dobara sunao", offering=True) == "repeat"
+
+
+def test_repeat_inside_a_sentence_is_not_a_command():
+    assert m("mujhe dobara ek bill ke baare mein batao") is None

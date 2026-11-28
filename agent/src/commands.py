@@ -8,10 +8,20 @@ then reading commands (aage, peeche, ...), which only count when no yes or no is
 from documents import command as reading_command
 from tools.confirm import classify_answer
 from tools.stop import is_stop
+from tools.text import phrases, utterance
 
 STOP = "stop"
 YES = "yes"
 NO = "no"
+REPEAT = "repeat"
+
+# "wahi dobara sunao": say the last thing again. Only as the whole utterance.
+REPEAT_WORDS = phrases(
+    "dobara", "dobara sunao", "dobara bolo", "dobara batao", "wahi dobara sunao", "wahi dobara",
+    "phir se sunao", "phir sunao", "phir se bolo", "repeat", "repeat karo", "repeat that",
+    "say that again", "दोबारा", "दोबारा सुनाओ", "दोबारा बोलो", "दोबारा बताओ", "वही दोबारा सुनाओ",
+    "फिर से सुनाओ", "फिर से बोलो", "फिर सुनाओ",
+)
 
 
 def match(text: str, *, offering: bool, just_resolved: bool, reading: bool) -> str | None:
@@ -28,5 +38,9 @@ def match(text: str, *, offering: bool, just_resolved: bool, reading: bool) -> s
         if answer != "unclear":
             return answer
     if reading and not offering:
-        return reading_command(text)
+        action = reading_command(text)
+        if action:
+            return action
+    if utterance(text) in REPEAT_WORDS:
+        return REPEAT
     return None
