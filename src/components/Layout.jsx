@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useText } from '../i18n.js'
+import { useSession } from '../voice/useSession.js'
 import useShortcuts from '../voice/useShortcuts.js'
 import CameraView from './CameraView.jsx'
 import ContrastToggle from './ContrastToggle.jsx'
@@ -21,7 +22,14 @@ export default function Layout() {
   const t = useText()
   const main = useRef(null)
   const firstPath = useRef(pathname)
+  const navigate = useNavigate()
+  const { emergencyRequest } = useSession()
   useShortcuts()
+
+  // "Madad chahiye" said by voice: go to the emergency numbers.
+  useEffect(() => {
+    if (emergencyRequest) navigate('/emergency')
+  }, [emergencyRequest, navigate])
 
   // After moving to another page, name it and move focus to it, so a screen reader announces it.
   useEffect(() => {

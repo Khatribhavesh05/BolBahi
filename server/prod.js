@@ -18,6 +18,8 @@ const TYPES = {
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg',
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
 }
 
 const isFile = (path) => stat(path).then((s) => s.isFile(), () => false)

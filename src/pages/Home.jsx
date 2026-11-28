@@ -30,6 +30,13 @@ export default function Home() {
       <Captions />
 
       <nav aria-label={t.nav.home} className="grid gap-4 sm:grid-cols-2">
+        <Link to="/emergency" className={`${CARD} flex min-h-32 flex-col items-start gap-2 no-underline`}>
+          <span className="flex items-center gap-3 text-title font-extrabold">
+            <Icon name="alert" className="size-9" />
+            {t.home.emergencyTile}
+          </span>
+          <span className="text-caption">{t.home.emergencyHint}</span>
+        </Link>
         <Link to="/read" className={`${CARD} flex min-h-32 flex-col items-start gap-2 no-underline`}>
           <span className="flex items-center gap-3 text-title font-extrabold">
             <Icon name="file" className="size-9" />

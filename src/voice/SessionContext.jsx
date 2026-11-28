@@ -28,6 +28,8 @@ export function SessionProvider({ children }) {
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraSnap, setCameraSnap] = useState(0) // counts photos asked for by voice
   const cameraOpenRef = useRef(false)
+  const [emergencyRequest, setEmergencyRequest] = useState(0) // counts "madad chahiye" said by voice
+  const onEmergency = useCallback(() => setEmergencyRequest((n) => n + 1), [])
   const call = useRef(null)
   const reading = useRef(null)
   const active = !['idle', 'error'].includes(state.status)
@@ -85,10 +87,10 @@ export function SessionProvider({ children }) {
         if (mine && call.current !== mine) return
         setState((s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }))
       }
-      mine = startCall(now.current.language, onChange, { wake, document, action, onLanguage: rememberLanguage, onCamera: photoByVoice })
+      mine = startCall(now.current.language, onChange, { wake, document, action, onLanguage: rememberLanguage, onCamera: photoByVoice, onEmergency })
       call.current = mine
     },
-    [rememberLanguage, photoByVoice],
+    [rememberLanguage, photoByVoice, onEmergency],
   )
 
   // A document, read or saved: shown, and handed to Drishti.
@@ -177,10 +179,11 @@ export function SessionProvider({ children }) {
       control,
       cameraOpen,
       cameraSnap,
+      emergencyRequest,
       openCamera,
       closeCamera,
     }),
-    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, openSaved, control, cameraOpen, cameraSnap, openCamera, closeCamera],
+    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, openSaved, control, cameraOpen, cameraSnap, openCamera, closeCamera, emergencyRequest],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

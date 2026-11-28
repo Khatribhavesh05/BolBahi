@@ -11,6 +11,9 @@ const EXAMPLES = [
 
 const COMMANDS = [
   { say: ['ruko', 'रुको'], does: 'Ends the call at once.' },
+  { say: ['madad chahiye'], does: 'Opens the emergency numbers. The call goes on.' },
+  { say: ['photo lo'], does: 'Opens the camera; say it again to take the photo.' },
+  { say: ['dobara sunao'], does: 'Says the last thing again.' },
   { say: ['band karo', 'बंद करो'], does: 'Ends the call at once.' },
   { say: ['stop', 'bas', 'cancel'], does: 'Ends the call at once.' },
   { say: ['haan', 'yes'], does: 'Answers “Shall I explain it?” with yes.' },

@@ -39,7 +39,7 @@ async function fetchToken(language, wake, signal) {
  * Drishti changed language, and `onCamera(action)` that she asked for the camera. `document` is given to her as soon as she is ready, with the `action`
  * its button asked for. Returns {stop, enableAudio, sendDocument, control}.
  */
-export function startCall(language, onChange, { wake = false, document: first = null, action = '', onLanguage = () => {}, onCamera = () => {} } = {}) {
+export function startCall(language, onChange, { wake = false, document: first = null, action = '', onLanguage = () => {}, onCamera = () => {}, onEmergency = () => {} } = {}) {
   const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
   const abort = new AbortController()
   const audio = new Set()
@@ -209,6 +209,8 @@ export function startCall(language, onChange, { wake = false, document: first = 
   })
   // "Photo lo": open the camera on the page, or take the picture if it is open.
   onAgentRpc('drishti.camera', (data) => onCamera(data.action))
+  // "Madad chahiye": the page shows the emergency numbers.
+  onAgentRpc('drishti.emergency', () => onEmergency())
   onAgentRpc('drishti.language', (data) => {
     if (typeof data.language === 'string') onLanguage(data.language)
   })
