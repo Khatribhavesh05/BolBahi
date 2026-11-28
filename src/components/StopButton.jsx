@@ -33,8 +33,8 @@ export default function StopButton() {
           aria-keyshortcuts="Escape"
           className={`${DANGER} mx-auto min-h-20 max-w-xl`}
         >
-          <Icon name="stop" className="size-8 fill-current" />
-          <span className="text-display">{t.stop}</span>
+          <Icon name="stop" className="size-8 shrink-0 fill-current" />
+          <span className="text-display whitespace-nowrap">{t.stop}</span>
           <span className="font-semibold">{running ? t.stopSub : t.stopOff}</span>
         </button>
       </div>
