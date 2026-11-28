@@ -13,13 +13,12 @@ from typing import Any
 
 from audiobook import Audiobook
 from closing import closing_for
-from documents import Document, chunk, command, safe_to_say, scam_flags, warn_unasked
+from commands import NO, STOP, YES, match
+from documents import Document, chunk, safe_to_say, scam_flags, warn_unasked
 from language import EXTRA_LANGUAGES, Language
 from languages import find_language, needs_translation, source_language
 from lines import LINES, line
 from reader import Reader
-from tools.confirm import classify_answer
-from tools.stop import is_stop
 from tools.text import normalise
 
 logger = logging.getLogger("agent.flow")
@@ -259,13 +258,12 @@ class ConversationFlow:
 
     # ---- what the user says --------------------------------------------------------------------
 
+    def _intent(self, text: str) -> str | None:
+        return match(text, offering=bool(self._offer), just_resolved=self._just_resolved, reading=self.book is not None)
+
     def takes(self, text: str) -> bool:
         """True if code, not the model, deals with this turn."""
-        if self.stopped or is_stop(text):
-            return True
-        if self.book is not None and not self._offer and command(text):
-            return True
-        return (self._offer or self._just_resolved) and classify_answer(text) != "unclear"
+        return self.stopped or self._intent(text) is not None
 
     def handle_turn(self, text: str) -> bool:
         """True if the turn was dealt with here, so the model must not answer it."""
@@ -278,20 +276,20 @@ class ConversationFlow:
             return False
         if self.stopped:
             return True
-        if is_stop(text):
+        intent = self._intent(text)
+        if intent == STOP:
             self.stop()
             return True
-        if self._offer:
-            answer = classify_answer(text)
+        if self._offer and intent in (YES, NO):
             self._offer_off()
             self._just_resolved = True
-            if answer == "yes":
+            if intent == YES:
                 self.explain()
             else:
                 self.speak("declined")
             return True
-        action = command(text)
-        if action and self.book is not None:
+        if intent not in (None, YES, NO) and self.book is not None:
+            action = intent
             self._cancel_task()
             if self.document is not None and self.document.doc_type == "medicine":
                 self.explain()
