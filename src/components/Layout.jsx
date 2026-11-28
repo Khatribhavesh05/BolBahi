@@ -9,6 +9,7 @@ import StopButton from './StopButton.jsx'
 
 const LINKS = [
   { to: '/', key: 'home', icon: 'home' },
+  { to: '/read', key: 'read', icon: 'file' },
   { to: '/help', key: 'help', icon: 'help' },
 ]
 

@@ -19,7 +19,7 @@ export default function StopButton() {
     if (active && document.activeElement === document.body) button.current?.focus()
   }, [active])
 
-  if (!running && pathname !== '/') return null
+  if (!running && !['/', '/read'].includes(pathname)) return null
   return (
     <>
       {/* room under the page so the bar never covers the last of it */}

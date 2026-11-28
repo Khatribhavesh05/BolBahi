@@ -4,7 +4,14 @@ import { useSession } from './voice/useSession.js'
 const TEXT = {
   hinglish: {
     tag: 'hi-Latn',
-    nav: { home: 'Padhein', help: 'Madad' },
+    nav: { home: 'Ghar', read: 'Padhein', help: 'Madad' },
+    home: {
+      hello: 'Namaste. Main Drishti hoon.',
+      readTile: 'Padhein aur samjhein',
+      readHint: 'Photo, PDF, text ya web address se document padhein.',
+      helpTile: 'Madad',
+      helpHint: 'Kaise bolein, aur main kya-kya kar sakti hoon.',
+    },
     skip: 'Seedhe main content par jaayein',
     contrast: 'High contrast',
     banner: 'Prototype — zaroori baat ko hamesha khud confirm karein',
@@ -79,7 +86,14 @@ const TEXT = {
   },
   hi: {
     tag: 'hi',
-    nav: { home: 'पढ़ें', help: 'मदद' },
+    nav: { home: 'घर', read: 'पढ़ें', help: 'मदद' },
+    home: {
+      hello: 'नमस्ते। मैं दृष्टि हूँ।',
+      readTile: 'पढ़ें और समझें',
+      readHint: 'फ़ोटो, PDF, टेक्स्ट या वेब पते से दस्तावेज़ पढ़ें।',
+      helpTile: 'मदद',
+      helpHint: 'कैसे बोलें, और मैं क्या-क्या कर सकती हूँ।',
+    },
     skip: 'सीधे मुख्य सामग्री पर जाएँ',
     contrast: 'हाई कंट्रास्ट',
     banner: 'प्रोटोटाइप — ज़रूरी बात हमेशा खुद कन्फर्म करें',
@@ -154,7 +168,14 @@ const TEXT = {
   },
   en: {
     tag: 'en',
-    nav: { home: 'Read', help: 'Help' },
+    nav: { home: 'Home', read: 'Read', help: 'Help' },
+    home: {
+      hello: 'Hello. I am Drishti.',
+      readTile: 'Read and explain',
+      readHint: 'Read a document from a photo, PDF, text or web address.',
+      helpTile: 'Help',
+      helpHint: 'How to speak, and what I can do.',
+    },
     skip: 'Skip to content',
     contrast: 'High contrast',
     banner: 'Prototype — always confirm important things yourself',

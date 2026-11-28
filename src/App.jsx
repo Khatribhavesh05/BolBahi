@@ -1,13 +1,15 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout.jsx'
 import Assistant from './pages/Assistant.jsx'
+import Home from './pages/Home.jsx'
 import Help from './pages/Help.jsx'
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Assistant />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/read" element={<Assistant />} />
         <Route path="/help" element={<Help />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

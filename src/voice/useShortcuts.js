@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useSession } from './useSession.js'
 
 // Space on these already does something of its own.
@@ -8,7 +7,6 @@ const TAKES_SPACE = 'button, a, input, select, textarea, summary, [contenteditab
 // Space starts or stops Drishti. Escape always stops.
 export default function useShortcuts() {
   const { active, start, stop, input } = useSession()
-  const navigate = useNavigate()
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -24,9 +22,8 @@ export default function useShortcuts() {
       event.preventDefault()
       if (active) return stop()
       start()
-      navigate('/')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active, input.busy, start, stop, navigate])
+  }, [active, input.busy, start, stop])
 }
