@@ -1,3 +1,5 @@
+> **Status, 28 November 2026: superseded.** This was the original Round 2 scope (messages, payments, banknote check). The product now reads and explains documents, has an audiobook and multilingual voice, and its plan is [ROADMAP.md](ROADMAP.md). Current design: [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
+
 # DrishtiPath — Technical MVP Implementation Guide
 
 *Your voice. Your phone. Your independence.*
