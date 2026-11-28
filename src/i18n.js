@@ -5,6 +5,17 @@ const TEXT = {
   hinglish: {
     tag: 'hi-Latn',
     nav: { home: 'Ghar', read: 'Padhein', help: 'Madad' },
+    camera: {
+      title: 'Camera',
+      take: 'Photo lijiye',
+      cancel: 'Band karein',
+      starting: 'Camera khul raha hai...',
+      hint: 'Kaagaz camera ke saamne rakhiye, phir button dabaiye ya photo lo boliye.',
+      preview: 'Camera ki tasveer',
+      denied: 'Camera ki ijazat nahi mili. Browser mein camera allow kijiye, ya file chuniye.',
+      missing: 'Is phone par camera nahi mila. File chuniye.',
+      failed: 'Camera nahi khul paya. File chuniye.',
+    },
     home: {
       hello: 'Namaste. Main Drishti hoon.',
       readTile: 'Padhein aur samjhein',
@@ -87,6 +98,17 @@ const TEXT = {
   hi: {
     tag: 'hi',
     nav: { home: 'घर', read: 'पढ़ें', help: 'मदद' },
+    camera: {
+      title: 'कैमरा',
+      take: 'फ़ोटो लीजिए',
+      cancel: 'बंद कीजिए',
+      starting: 'कैमरा खुल रहा है...',
+      hint: 'कागज़ कैमरे के सामने रखिए, फिर बटन दबाइए या फ़ोटो लो बोलिए।',
+      preview: 'कैमरे की तस्वीर',
+      denied: 'कैमरे की अनुमति नहीं मिली। ब्राउज़र में कैमरा अनुमति दीजिए, या फ़ाइल चुनिए।',
+      missing: 'इस फ़ोन पर कैमरा नहीं मिला। फ़ाइल चुनिए।',
+      failed: 'कैमरा नहीं खुल पाया। फ़ाइल चुनिए।',
+    },
     home: {
       hello: 'नमस्ते। मैं दृष्टि हूँ।',
       readTile: 'पढ़ें और समझें',
@@ -169,6 +191,17 @@ const TEXT = {
   en: {
     tag: 'en',
     nav: { home: 'Home', read: 'Read', help: 'Help' },
+    camera: {
+      title: 'Camera',
+      take: 'Take photo',
+      cancel: 'Close',
+      starting: 'Camera is starting...',
+      hint: 'Hold the paper in front of the camera, then press the button or say photo lo.',
+      preview: 'Camera picture',
+      denied: 'Camera permission was not given. Allow the camera in the browser, or choose a file.',
+      missing: 'No camera was found on this phone. Choose a file.',
+      failed: 'The camera could not be opened. Choose a file.',
+    },
     home: {
       hello: 'Hello. I am Drishti.',
       readTile: 'Read and explain',

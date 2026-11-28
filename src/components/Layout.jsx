@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useText } from '../i18n.js'
 import useShortcuts from '../voice/useShortcuts.js'
+import CameraView from './CameraView.jsx'
 import ContrastToggle from './ContrastToggle.jsx'
 import Icon from './Icon.jsx'
 import { StateAnnouncer } from './StatusBanner.jsx'
@@ -74,6 +75,7 @@ export default function Layout() {
       </footer>
       <StateAnnouncer />
       <StopButton />
+      <CameraView />
     </div>
   )
 }

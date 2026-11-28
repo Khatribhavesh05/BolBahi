@@ -6,12 +6,13 @@ const TAKES_SPACE = 'button, a, input, select, textarea, summary, [contenteditab
 
 // Space starts or stops Drishti. Escape always stops.
 export default function useShortcuts() {
-  const { active, start, stop, input } = useSession()
+  const { active, start, stop, input, cameraOpen, closeCamera } = useSession()
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key === 'Escape') {
+        if (cameraOpen) return closeCamera()
         if (active || input.busy) stop()
         return
       }
@@ -25,5 +26,5 @@ export default function useShortcuts() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active, input.busy, start, stop])
+  }, [active, input.busy, start, stop, cameraOpen, closeCamera])
 }

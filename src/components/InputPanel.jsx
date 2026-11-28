@@ -65,7 +65,7 @@ function TypedInput({ kind, onSend }) {
 }
 
 export default function InputPanel() {
-  const { addDocument, input } = useSession()
+  const { addDocument, input, openCamera } = useSession()
   const t = useText().input
   const [typing, setTyping] = useState(null) // 'text' | 'url'
 
@@ -94,14 +94,10 @@ export default function InputPanel() {
       <h2 id="input-title" className={`${H2} sr-only`}>
         {t.title}
       </h2>
-      <Chooser
-        icon="camera"
-        label={t.camera}
-        accept="image/*"
-        capture="environment"
-        onFile={file}
-        className={`${PRIMARY} min-h-32 flex-col text-display shadow-raised`}
-      />
+      <button type="button" onClick={openCamera} className={`${PRIMARY} min-h-32 flex-col text-display shadow-raised`}>
+        <Icon name="camera" className="size-10" />
+        <span>{t.camera}</span>
+      </button>
       <Chooser icon="file" label={t.upload} accept="image/*,application/pdf" onFile={file} className={SECONDARY} />
       <div className="grid gap-3 sm:grid-cols-2">
         {toggle('text', 'text', t.paste)}

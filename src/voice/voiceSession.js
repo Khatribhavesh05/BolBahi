@@ -36,10 +36,10 @@ async function fetchToken(language, wake, signal) {
 
 /**
  * Starts a call. `onChange(patch | fn)` receives state updates; `onLanguage(code)` hears that
- * Drishti changed language. `document` is given to her as soon as she is ready, with the `action`
+ * Drishti changed language, and `onCamera(action)` that she asked for the camera. `document` is given to her as soon as she is ready, with the `action`
  * its button asked for. Returns {stop, enableAudio, sendDocument, control}.
  */
-export function startCall(language, onChange, { wake = false, document: first = null, action = '', onLanguage = () => {} } = {}) {
+export function startCall(language, onChange, { wake = false, document: first = null, action = '', onLanguage = () => {}, onCamera = () => {} } = {}) {
   const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
   const abort = new AbortController()
   const audio = new Set()
@@ -207,6 +207,8 @@ export function startCall(language, onChange, { wake = false, document: first = 
   onAgentRpc('drishti.answer', (data) => {
     if (typeof data.text === 'string') onChange({ answer: data.text })
   })
+  // "Photo lo": open the camera on the page, or take the picture if it is open.
+  onAgentRpc('drishti.camera', (data) => onCamera(data.action))
   onAgentRpc('drishti.language', (data) => {
     if (typeof data.language === 'string') onLanguage(data.language)
   })

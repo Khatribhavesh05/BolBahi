@@ -25,6 +25,9 @@ export function SessionProvider({ children }) {
   const [started, setStarted] = useState(false)
   const [doc, setDoc] = useState(null) // {text, docType, truncated, docId}
   const [input, setInput] = useState({ busy: false, problem: null })
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraSnap, setCameraSnap] = useState(0) // counts photos asked for by voice
+  const cameraOpenRef = useRef(false)
   const call = useRef(null)
   const reading = useRef(null)
   const active = !['idle', 'error'].includes(state.status)
@@ -56,6 +59,21 @@ export function SessionProvider({ children }) {
     call.current?.stop()
   }, [])
 
+  const setCamera = useCallback((open) => {
+    cameraOpenRef.current = open
+    setCameraOpen(open)
+  }, [])
+  const openCamera = useCallback(() => setCamera(true), [setCamera])
+  const closeCamera = useCallback(() => setCamera(false), [setCamera])
+  // "Photo lo" from Drishti: open the camera, or take the picture if it is already open.
+  const photoByVoice = useCallback(
+    (action) => {
+      if (action === 'capture' && cameraOpenRef.current) setCameraSnap((n) => n + 1)
+      else setCamera(true)
+    },
+    [setCamera],
+  )
+
   // `wake`: started with the simulated "Hey Drishti". A loaded document goes with the call.
   const start = useCallback(
     ({ wake = false, document = now.current.doc, action = '' } = {}) => {
@@ -67,10 +85,10 @@ export function SessionProvider({ children }) {
         if (mine && call.current !== mine) return
         setState((s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }))
       }
-      mine = startCall(now.current.language, onChange, { wake, document, action, onLanguage: rememberLanguage })
+      mine = startCall(now.current.language, onChange, { wake, document, action, onLanguage: rememberLanguage, onCamera: photoByVoice })
       call.current = mine
     },
-    [rememberLanguage],
+    [rememberLanguage, photoByVoice],
   )
 
   // `prepare()` gives {kind, data}. The result is shown and handed to Drishti.
@@ -124,9 +142,31 @@ export function SessionProvider({ children }) {
 
   useEffect(() => () => call.current?.stop(), [])
 
+  // The camera closes with the call: a call that ends must not leave it on.
+  useEffect(() => {
+    if (!active) setCamera(false)
+  }, [active, setCamera])
+
   const value = useMemo(
-    () => ({ ...state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control }),
-    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control],
+    () => ({
+      ...state,
+      active,
+      started,
+      language,
+      doc,
+      input,
+      setLanguage,
+      start,
+      stop,
+      enableAudio,
+      addDocument,
+      control,
+      cameraOpen,
+      cameraSnap,
+      openCamera,
+      closeCamera,
+    }),
+    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control, cameraOpen, cameraSnap, openCamera, closeCamera],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }
