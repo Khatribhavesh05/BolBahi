@@ -32,8 +32,13 @@ export default function Layout() {
   }, [emergencyRequest, navigate])
 
   // After moving to another page, name it and move focus to it, so a screen reader announces it.
+  // The page's language follows the language Drishti speaks, so screen readers pronounce it right.
   useEffect(() => {
-    document.title = TITLES[pathname] ? `${TITLES[pathname]} - DrishtiPath` : 'DrishtiPath'
+    document.documentElement.lang = t.tag
+  }, [t.tag])
+
+  useEffect(() => {
+    document.title = TITLES[pathname] ? `${TITLES[pathname]} - DrishtiPath` : 'DrishtiPath: Padhe, Samjhaye, Sunaye'
     if (firstPath.current === pathname) return
     firstPath.current = null
     window.scrollTo(0, 0)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="hi">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,10 +14,27 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap"
     />
-    <title>DrishtiPath</title>
+    <title>DrishtiPath: Padhe, Samjhaye, Sunaye | Voice assistant for blind and elderly</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="DrishtiPath" />
+    <meta property="og:title" content="DrishtiPath: Padhe, Samjhaye, Sunaye" />
+    <meta property="og:description" content="Aapki aankhein, aapki awaaz, aapka saathi. A voice assistant that reads and explains documents for blind and elderly people in India." />
+    <meta property="og:locale" content="hi_IN" />
+    <meta property="og:image" content="https://drishtipath-bhavesh-khatris-projects.vercel.app/icons/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta name="twitter:card" content="summary" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app's JavaScript has loaded -->
+      <p lang="hi" style="padding: 2rem; font: 700 1.4rem/1.5 system-ui, sans-serif; text-align: center">Drishti khul rahi hai…</p>
+    </div>
+    <noscript>
+      <p lang="hi" style="padding: 2rem; font: 700 1.4rem/1.5 system-ui, sans-serif; text-align: center">
+        DrishtiPath chalane ke liye JavaScript chahiye. Browser mein JavaScript chalu kijiye.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
