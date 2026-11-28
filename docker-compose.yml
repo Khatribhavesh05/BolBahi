@@ -1,0 +1,27 @@
+# One command:  docker compose up
+# Then open http://localhost:3000. No keys and no .env file are needed: the app runs in demo mode.
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      VISION_MODEL: ${VISION_MODEL:-claude-opus-5-5}
+
+  # Optional live voice agent, only with your own keys:  docker compose --profile voice up
+  agent:
+    profiles: ["voice"]
+    build: ./agent
+    environment:
+      LIVEKIT_URL: ${LIVEKIT_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
+      MAX_CALL_S: ${MAX_CALL_S:-300}

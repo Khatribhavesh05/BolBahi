@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.vercel/
+*.log
+
+# keys never go in git
+.env
+.env.*
+!.env.example
+
+# names the deployed LiveKit project and agent
+agent/livekit.toml
+
+# python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

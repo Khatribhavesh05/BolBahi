@@ -1,0 +1,11 @@
+{
+  "Beti": [
+    { "from": "them", "text": "Papa, main aaj shaam saat baje ghar aaungi. Aapko kuch chahiye?" }
+  ],
+  "Rahul": [
+    { "from": "them", "text": "Kal subah park mein milte hain. Aap aa rahe ho na?" }
+  ],
+  "Bank Alert": [
+    { "from": "them", "text": "Aapka account blocked ho jayega. Abhi OTP bhejein aur KYC update karein: http://kyc-update.example/verify" }
+  ]
+}

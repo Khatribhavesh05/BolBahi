@@ -1,0 +1,120 @@
+{
+  "payee": "Sharma General Store",
+  "amount": 240,
+  "note": 500,
+  "threads": {
+    "Beti": [
+      {
+        "from": "them",
+        "text": "Papa, main aaj shaam saat baje ghar aaungi. Aapko kuch chahiye?"
+      }
+    ],
+    "Bank Alert": [
+      {
+        "from": "them",
+        "text": "Aapka account blocked ho jayega. Abhi OTP bhejein aur KYC update karein: http://kyc-update.example/verify"
+      }
+    ]
+  },
+  "languages": {
+    "en": {
+      "lines": {
+        "intro": "Demo mode. The microphone is not used. Choose what you want with the buttons.",
+        "intro_fallback": "Demo mode. The live assistant is not available, so this is a scripted demo. The microphone is not used.",
+        "wake": "Yes, tell me.",
+        "message_beti": "The latest message from Beti is: Papa, main aaj shaam saat baje ghar aaungi. Aapko kuch chahiye?",
+        "message_bank": "Careful, this message may be a scam. Do not share an OTP or send money. The latest message from Bank Alert is: Aapka account blocked ho jayega. Abhi OTP bhejein aur KYC update karein: link",
+        "ask_reply": "What reply should I send to Beti?",
+        "confirm_reply": "Your reply to Beti is: \"Okay, come home. I am waiting.\". Shall I send it? Say yes or no.",
+        "again_reply": "Please say only yes or no. Your reply to Beti is: \"Okay, come home. I am waiting.\". Shall I send it? Say yes or no.",
+        "reply_sent": "Demo reply sent.",
+        "confirm_payment": "Send 240 rupees to Sharma General Store. Is that right? Say yes or no.",
+        "again_payment": "Please say only yes or no. Send 240 rupees to Sharma General Store. Is that right? Say yes or no.",
+        "pin_prompt": "Enter a demo PIN on the screen. Use made-up digits, never your real PIN. The mic is off. Press cancel payment to stop.",
+        "payment_ok": "Demo payment successful. No real money was sent.",
+        "cancelled": "Okay, cancelled.",
+        "camera": "Demo mode. This is a sample picture. Your camera is not used.",
+        "note": "This is a demo sample, not your note. The sample shows a 500 rupee note.",
+        "goodbye": "You're welcome! Take care."
+      },
+      "labels": {
+        "read_beti": "Read Beti's message",
+        "read_bank": "Read the bank's message",
+        "pay": "Pay Sharma store 240 rupees",
+        "note": "Which note is this?",
+        "reply": "Reply to Beti",
+        "dictate": "Say the reply",
+        "yes": "Yes",
+        "no": "No",
+        "unclear": "Okay (unclear answer)"
+      },
+      "replyText": "Okay, come home. I am waiting."
+    },
+    "hi": {
+      "lines": {
+        "intro": "डेमो मोड। माइक का इस्तेमाल नहीं होगा। जो चाहिए वह बटन से चुनिए।",
+        "intro_fallback": "डेमो मोड। लाइव सहायक अभी उपलब्ध नहीं है, इसलिए यह तैयार डेमो है। माइक का इस्तेमाल नहीं होगा।",
+        "wake": "जी, बताइए।",
+        "message_beti": "Beti का नया मैसेज है: Papa, main aaj shaam saat baje ghar aaungi. Aapko kuch chahiye?",
+        "message_bank": "सावधान, यह मैसेज धोखा हो सकता है। किसी को ओटीपी या पैसे न दें। Bank Alert का नया मैसेज है: Aapka account blocked ho jayega. Abhi OTP bhejein aur KYC update karein: link",
+        "ask_reply": "बोलिए, Beti को क्या जवाब भेजना है?",
+        "confirm_reply": "Beti को यह जवाब जाएगा: \"ठीक है बेटा, आ जाओ। मैं इंतज़ार कर रहा हूँ।\"। भेज दूँ? हाँ या नहीं बोलिए।",
+        "again_reply": "सिर्फ़ हाँ या नहीं बोलिए। Beti को यह जवाब जाएगा: \"ठीक है बेटा, आ जाओ। मैं इंतज़ार कर रहा हूँ।\"। भेज दूँ? हाँ या नहीं बोलिए।",
+        "reply_sent": "डेमो जवाब भेज दिया।",
+        "confirm_payment": "Sharma General Store को 240 रुपये भेजने हैं। क्या यह सही है? हाँ या नहीं बोलिए।",
+        "again_payment": "सिर्फ़ हाँ या नहीं बोलिए। Sharma General Store को 240 रुपये भेजने हैं। क्या यह सही है? हाँ या नहीं बोलिए।",
+        "pin_prompt": "अब स्क्रीन पर डेमो पिन डालिए। कोई भी नकली अंक डालें, असली पिन कभी नहीं। माइक बंद है। रोकने के लिए कैंसल पेमेंट बटन दबाइए।",
+        "payment_ok": "डेमो पेमेंट सफल हुआ। कोई असली पैसा नहीं गया।",
+        "cancelled": "ठीक है, कैंसल कर दिया।",
+        "camera": "डेमो मोड। यह नमूना तस्वीर है। आपका कैमरा इस्तेमाल नहीं होगा।",
+        "note": "यह डेमो नमूना है, आपका नोट नहीं। नमूने में 500 रुपये का नोट है।",
+        "goodbye": "आपका स्वागत है! अपना ध्यान रखिएगा।"
+      },
+      "labels": {
+        "read_beti": "बेटी का मैसेज पढ़ो",
+        "read_bank": "बैंक का मैसेज पढ़ो",
+        "pay": "शर्मा स्टोर को 240 रुपये भेजो",
+        "note": "यह कौन सा नोट है?",
+        "reply": "बेटी को जवाब भेजो",
+        "dictate": "जवाब बोलो",
+        "yes": "हाँ",
+        "no": "नहीं",
+        "unclear": "ठीक है (अस्पष्ट जवाब)"
+      },
+      "replyText": "ठीक है बेटा, आ जाओ। मैं इंतज़ार कर रहा हूँ।"
+    },
+    "hinglish": {
+      "lines": {
+        "intro": "Demo mode. Mic use nahi hoga. Jo chahiye woh button se chuniye.",
+        "intro_fallback": "Demo mode. Live assistant abhi available nahi hai, isliye yeh scripted demo hai. Mic use nahi hoga.",
+        "wake": "Ji, bataiye.",
+        "message_beti": "Beti ka naya message hai: Papa, main aaj shaam saat baje ghar aaungi. Aapko kuch chahiye?",
+        "message_bank": "Savdhaan, yeh message dhokha ho sakta hai. Kisi ko OTP ya paise na dein. Bank Alert ka naya message hai: Aapka account blocked ho jayega. Abhi OTP bhejein aur KYC update karein: link",
+        "ask_reply": "Boliye, Beti ko kya reply bhejna hai?",
+        "confirm_reply": "Beti ko yeh reply jayega: \"Theek hai beta, aa jao. Main intezaar kar raha hoon.\". Bhej doon? Haan ya nahi boliye.",
+        "again_reply": "Sirf haan ya nahi boliye. Beti ko yeh reply jayega: \"Theek hai beta, aa jao. Main intezaar kar raha hoon.\". Bhej doon? Haan ya nahi boliye.",
+        "reply_sent": "Demo reply bhej diya.",
+        "confirm_payment": "Sharma General Store ko 240 rupaye bhejne hain. Kya yeh sahi hai? Haan ya nahi boliye.",
+        "again_payment": "Sirf haan ya nahi boliye. Sharma General Store ko 240 rupaye bhejne hain. Kya yeh sahi hai? Haan ya nahi boliye.",
+        "pin_prompt": "Ab screen par demo PIN daaliye. Koi bhi nakli ank daalein, asli PIN kabhi nahi. Mic band hai. Rokne ke liye cancel payment button dabaiye.",
+        "payment_ok": "Demo payment successful. Koi asli paisa nahi gaya.",
+        "cancelled": "Theek hai, cancel kar diya.",
+        "camera": "Demo mode. Yeh sample picture hai. Aapka camera use nahi hoga.",
+        "note": "Yeh demo sample hai, aapka note nahi. Sample mein 500 rupaye ka note hai.",
+        "goodbye": "Aapka swagat hai! Apna khayal rakhiyega."
+      },
+      "labels": {
+        "read_beti": "Beti ka message padho",
+        "read_bank": "Bank ka message padho",
+        "pay": "Sharma store ko 240 rupaye bhejo",
+        "note": "Yeh kaunsa note hai?",
+        "reply": "Beti ko reply bhejo",
+        "dictate": "Reply boliye",
+        "yes": "Haan",
+        "no": "Nahi",
+        "unclear": "Theek hai (unclear jawab)"
+      },
+      "replyText": "Theek hai beta, aa jao. Main intezaar kar raha hoon."
+    }
+  }
+}

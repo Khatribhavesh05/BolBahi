@@ -1,0 +1,11 @@
+node_modules
+dist
+agent
+docs
+tests
+scripts
+.git
+.vercel
+.env
+.env.*
+*.log

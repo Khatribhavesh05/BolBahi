@@ -1,0 +1,7 @@
+# Only the website and its api/ functions go to Vercel.
+agent
+docs
+tests
+scripts
+SCOPE.md
+.env*

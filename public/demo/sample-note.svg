@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Drawn sample of a 500 rupee note, not real money">
+  <rect width="640" height="300" rx="16" fill="#d9d4c7"/>
+  <rect x="18" y="18" width="604" height="264" rx="10" fill="none" stroke="#5b564a" stroke-width="4" stroke-dasharray="12 8"/>
+  <g font-family="sans-serif" fill="#222" text-anchor="middle">
+    <text x="320" y="72" font-size="34" font-weight="bold">DEMO SAMPLE</text>
+    <text x="320" y="180" font-size="104" font-weight="bold">&#8377;500</text>
+    <text x="320" y="245" font-size="30">A drawing. Not real money.</text>
+  </g>
+</svg>
