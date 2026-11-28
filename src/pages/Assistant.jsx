@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import CameraPanel from '../components/CameraPanel.jsx'
 import Captions from '../components/Captions.jsx'
-import DemoChoices from '../components/DemoChoices.jsx'
 import MessagesPanel from '../components/MessagesPanel.jsx'
 import PaymentPanel from '../components/PaymentPanel.jsx'
 import StartButton from '../components/StartButton.jsx'
@@ -11,7 +10,7 @@ import { useSession } from '../voice/useSession.js'
 const WIDE = 'mt-4 min-h-20 w-full cursor-pointer rounded-lg font-bold'
 
 export default function Assistant() {
-  const { active, needsAudioTap, offerDemo, start, enableAudio } = useSession()
+  const { active, needsAudioTap, start, enableAudio } = useSession()
   const startButton = useRef(null)
   const wasActive = useRef(active)
 
@@ -30,17 +29,11 @@ export default function Assistant() {
           <StartButton ref={startButton} onClick={() => start()} />
         </div>
       )}
-      {!active && offerDemo && (
-        <button type="button" onClick={() => start({ demo: true })} className={`${WIDE} border-4 border-accent`}>
-          Try demo mode
-        </button>
-      )}
       {needsAudioTap && (
         <button type="button" onClick={enableAudio} className={`${WIDE} bg-accent text-bg`}>
           Turn on Drishti&apos;s voice
         </button>
       )}
-      <DemoChoices />
       <MessagesPanel />
       <PaymentPanel />
       <CameraPanel />

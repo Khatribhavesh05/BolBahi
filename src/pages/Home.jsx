@@ -9,7 +9,7 @@ const LANGUAGES = [
 ]
 
 export default function Home() {
-  const { active, language, setLanguage, demoMode, setDemoMode, start } = useSession()
+  const { active, language, setLanguage, start } = useSession()
   const navigate = useNavigate()
 
   const begin = (options) => {
@@ -34,16 +34,6 @@ export default function Home() {
         </button>
       )}
       <p className="mt-2">This button stands in for the wake phrase. The app does not listen until you start it.</p>
-      <label className="mt-6 flex min-h-16 items-center gap-3 font-bold">
-        <input
-          type="checkbox"
-          checked={demoMode}
-          disabled={active}
-          onChange={(e) => setDemoMode(e.target.checked)}
-          className="size-7 accent-accent"
-        />
-        Demo mode (scripted, works offline)
-      </label>
       <fieldset className="mt-8" disabled={active}>
         <legend className="font-bold">Language</legend>
         {LANGUAGES.map(({ value, label }) => (

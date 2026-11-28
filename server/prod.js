@@ -51,6 +51,6 @@ createServer(async (req, res) => {
   }
 }).listen(PORT, '0.0.0.0', () => {
   console.log(`DrishtiPath is running at http://localhost:${PORT}`)
-  if (!process.env.LIVEKIT_API_KEY) console.log('Live voice: key not set. The app runs in demo mode.')
+  if (!process.env.LIVEKIT_API_KEY) console.log('Live voice: key not set. See .env.example.')
   if (!process.env.ANTHROPIC_API_KEY) console.log('Banknote check: key not set.')
 })

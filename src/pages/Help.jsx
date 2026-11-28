@@ -31,12 +31,6 @@ export default function Help() {
         One picture is taken after a few seconds, then the camera turns off. The picture is sent to an online service
         and is not saved by this app. It does not check whether a note is genuine.
       </p>
-      <h2 className="mt-6 text-3xl font-bold">Demo mode</h2>
-      <p className="mt-2">
-        A scripted version with recorded voice that works without internet. It does not use the microphone or camera:
-        you press a button for each thing you would say. It starts by itself if the live assistant cannot be reached,
-        and you can choose it on the Home page.
-      </p>
       <h2 className="mt-6 text-3xl font-bold">How to stop</h2>
       <p className="mt-2">
         Say only <strong>ruko</strong>, <strong>band karo</strong>, <strong>bas</strong>, <strong>stop</strong> or{' '}

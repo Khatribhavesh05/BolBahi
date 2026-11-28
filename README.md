@@ -14,11 +14,15 @@ This is a prototype: the messages are samples, no money moves, and no bank or UP
 docker compose up
 ```
 
-Open **http://localhost:3000**. No keys and no `.env` file are needed: without them the app runs in
-**demo mode**, a scripted version with recorded voice where you press a button for each thing you would
-say. It shows "key not set" as the reason.
+Open **http://localhost:3000**. The app starts and shows its main screen with no keys and no `.env` file.
+Voice needs keys: without them, pressing Start shows "key not set".
 
-Without Docker: `npm install && npm run dev`, then open http://localhost:5173.
+## Live voice (your own keys)
+
+1. Copy `.env.example` to `.env` and fill in LiveKit, Sarvam and Anthropic keys.
+2. `docker compose --profile voice up --build`
+
+This starts the website and the voice agent. Run only one agent per LiveKit project at a time.
 
 ## What it does
 
@@ -31,12 +35,7 @@ Without Docker: `npm install && npm run dev`, then open http://localhost:5173.
 
 Code, not the language model, decides what is sent or paid.
 
-## Live voice (your own keys)
-
-1. Copy `.env.example` to `.env` and fill in LiveKit, Sarvam and Anthropic keys.
-2. `docker compose --profile voice up`
-
-This starts the website and the voice agent. Run only one agent per LiveKit project at a time.
+## Local development
 
 For local development, keys can go in `.env.local` (website) and `agent/.env.local` (agent):
 
@@ -61,9 +60,7 @@ Design and plan: [docs/](docs/).
 ## Tests
 
 ```bash
-npm test                       # demo mode rules
-cd agent && uv run pytest      # agent
-npm run demo-audio             # record the demo lines again after changing their wording
+cd agent && uv run pytest
 ```
 
 ## Known limits

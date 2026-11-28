@@ -22,7 +22,6 @@ flowchart LR
     UI[React + Vite UI]
     PIN[Mock PIN screen<br/>local state only]
     CAM[Camera capture]
-    DEMO[Offline demo engine]
   end
   subgraph Vercel
     TOKEN["/api/token"]
@@ -44,11 +43,10 @@ flowchart LR
 
 | Part | Runs on | Responsibility |
 | --- | --- | --- |
-| Web app | Vercel (static) | Activation, captions, camera, PIN screen, stop button, demo mode |
+| Web app | Vercel (static) | Activation, captions, camera, PIN screen, stop button |
 | `/api/token` | Vercel function | Issues a short-lived LiveKit token and dispatches the agent |
 | `/api/identify-note` | Vercel function | Sends one frame to the vision model, returns a validated result |
 | Voice agent | LiveKit Cloud | Speech loop, language, tool routing, confirmations, mock message and payee data |
-| Demo engine | Browser | Scripted flows with pre-recorded audio when the network or agent fails |
 
 ## 3. Who decides what
 
@@ -150,7 +148,7 @@ PIN rules: digits stay in one component's memory; never in RPC, requests, logs, 
 3. The function returns `{status, denomination}`. `identified` is accepted only for 10, 20, 50, 100, 200 or 500 with the model marking the whole note clearly visible. Anything else is `uncertain`.
 4. Drishti speaks a fixed line: "looks like", or "I cannot see it clearly".
 
-**Safety rule:** a real camera frame never gets a canned answer. If the vision call fails, Drishti says it could not check. Sample images are used only in demo mode and are announced as samples. The feature does not check whether a note is genuine.
+**Safety rule:** a real camera frame never gets a canned answer. If the vision call fails, Drishti says it could not check. The feature does not check whether a note is genuine.
 
 ## 8. Stop
 
@@ -181,21 +179,17 @@ Request `{"image": "<base64 JPEG, under 1 MB>"}`. Response `{"status": "identifi
 
 `openPin` and `captureNote` wait longer than the 2-second default in `UiBridge`: 65 seconds and 30 seconds. The agent accepts RPC only from the session's own user.
 
-## 10. Failure and demo mode
+## 10. Failures
 
 | Failure | Behaviour |
 | --- | --- |
-| Token request fails, or agent not ready within 25 s | Switch to demo mode, announce it |
-| Agent still "thinking" 8 s after a request (outside camera and PIN) | Cancel pending work, disconnect, switch to demo |
-| Vision call fails | Say it could not check; stay live |
-| Microphone or camera denied | Say what is blocked and how to allow it; offer demo mode |
-| Provider out of credit | `provider_notice.py` tells the page, then demo |
+| Keys not set | "Key not set" shown when Start is pressed |
+| Token request fails, or agent not ready within 25 s | Error shown; press Start to try again |
+| Connection lost, or a speech or language provider unavailable | Call ends with the reason |
+| Vision call fails | Drishti says she could not check |
+| Microphone or camera denied | Say what is blocked and how to allow it |
 
-25 seconds for joining, because the first call to a cold local agent took up to about 19 seconds in testing. Measure the hosted agent in step 8.
-
-A lost connection also switches to demo. A blocked microphone shows an error with a "Try demo mode" button.
-
-Demo mode runs entirely in the browser: scripted transcript, the same confirmation, cancel and stop states, pre-recorded Drishti audio for each line, and a drawn sample banknote. It uses large buttons for the user's turns, with **no speech recognition**, and says so. Assets are cached when the page first loads so it works with Wi-Fi off.
+There is no scripted or offline mode: the assistant needs the live agent.
 
 ## 11. Security, privacy, cost
 
@@ -216,7 +210,7 @@ Demo mode runs entirely in the browser: scripted transcript, the same confirmati
 | 4 | Stop impossible by voice during PIN | Button and Escape; added to tests |
 | 5 | Final definition omits reply | Reply is required |
 | 6 | "Local" voice stop is not possible with cloud speech-to-text | Two stop paths, stated honestly |
-| 7 | Offline demo cannot use a cloud agent or reliable browser voices | Browser demo engine with recorded audio |
+| 7 | Offline demo cannot use a cloud agent | No offline mode; failures are stated plainly |
 | 8 | Canned banknote answer could mislead a blind user | Never used for a real frame |
 | 9 | Screen reader and Drishti speak over each other | While voice is live, `aria-live` announces state changes only; "read captions aloud" is an opt-in |
 | 10 | 5-second fallback could fire on every cold start | 25 s to join, 10 s for the banknote check |
@@ -225,7 +219,7 @@ Demo mode runs entirely in the browser: scripted transcript, the same confirmati
 | 13 | Tamil and Bengali had no voice or detection plan | Left out for now |
 | 14 | Open token endpoint | Section 11 |
 | 15 | Express server plus separate host | Two Vercel functions; no separate backend |
-| 16 | Browser speech fallback and OpenAI in the stack | Replaced by the LiveKit pipeline; demo mode is the fallback |
+| 16 | Browser speech fallback and OpenAI in the stack | Replaced by the LiveKit pipeline |
 
 ## 13. Configuration and layout
 
@@ -237,9 +231,7 @@ DrishtiPath/
     components/       StatusBanner, Captions, StopButton, MessagesPanel,
                       PaymentPanel, PinDialog, CameraPanel
     voice/            useDrishtiSession.js, rpc.js
-    demo/             demoEngine.js, scenarios.json
     i18n/             hi.json, en.json, hinglish.json
-  public/audio/       recorded demo lines
   agent/              the voice agent
     src/              agent.py, prompts.py, language.py, lines.py, state.py, ui.py,
                       idle.py, guard.py, provider_notice.py, speech.py, spoken.py, tools/
@@ -257,7 +249,7 @@ DrishtiPath/
 
 The LiveKit values come from the new `drishtipath` project, not from any other project.
 
-The agent owns the mock data. The web build copies the same JSON for demo mode.
+The agent owns the mock data.
 
 ## 14. Interface design
 
@@ -265,7 +257,7 @@ Three pages, one column, no decoration.
 
 | Page | Route | Content |
 | --- | --- | --- |
-| Home | `/` | Large "Start Drishti" button, language choice, demo mode toggle, "Hey Drishti (demo)" button, link to Help |
+| Home | `/` | Large "Start Drishti" button, language choice, "Hey Drishti" (simulated) button |
 | Assistant | `/assistant` | Status, captions, Stop button. Message, payment and camera panels appear only when needed. PIN is a dialog |
 | Help | `/help` | What to say, stop words, privacy, demo limits |
 

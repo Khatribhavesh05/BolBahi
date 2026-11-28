@@ -58,16 +58,7 @@ export default function CameraPanel() {
             <LiveCamera {...camera} />
           ) : (
             <>
-              {note.sample && (
-                <img
-                  src="/demo/sample-note.svg"
-                  alt="Drawn sample of a 500 rupee note, not real money"
-                  className="mt-3 w-full rounded-lg"
-                />
-              )}
-              {note.sample ? (
-                <p className="mt-3 font-bold">Demo sample: ₹{note.denomination}. This is not your note.</p>
-              ) : note.status === 'identified' ? (
+              {note.status === 'identified' ? (
                 <p className="mt-3 text-[2.5rem] font-bold">Looks like ₹{note.denomination}</p>
               ) : (
                 <p className="mt-3 font-bold">{RESULT[note.status]}</p>

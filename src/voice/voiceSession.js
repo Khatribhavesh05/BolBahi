@@ -4,21 +4,18 @@ import { checkNote } from './noteCamera.js'
 
 export const JOIN_TIMEOUT_MS = 25_000
 const PIN_TIMEOUT_MS = 60_000
-// The longest the agent may stay "thinking" before the call is treated as stuck.
-export const SILENT_TIMEOUT_MS = 8_000
 const MAX_CAPTIONS = 20
 
 export const ERRORS = {
   mic: 'The microphone is blocked. Allow the microphone for this site, then press Start.',
   noMic: 'No microphone was found.',
-  join: 'Drishti did not answer.',
-  token: 'Could not start the voice session.',
-  lost: 'The connection was lost.',
-  silent: 'Drishti stopped answering.',
+  join: 'Drishti did not answer. Please press Start to try again.',
+  token: 'Could not start the voice session. Check your connection and try again.',
+  lost: 'The connection was lost. Press Start to try again.',
   service: 'A voice service is not working right now.',
 }
 
-export const INITIAL = { status: 'idle', error: null, captions: [], messages: null, payment: null, pin: null, camera: null, note: null, needsAudioTap: false, demo: false, choices: [], notice: null, offerDemo: false }
+export const INITIAL = { status: 'idle', error: null, captions: [], messages: null, payment: null, pin: null, camera: null, note: null, needsAudioTap: false }
 
 // What the page shows for the state the agent reports.
 const AGENT_STATUS = { listening: 'listening', idle: 'listening', thinking: 'thinking', speaking: 'speaking' }
@@ -39,17 +36,13 @@ async function fetchToken(language, wake, signal) {
   return data
 }
 
-/**
- * Starts a live call. `onChange(patch | fn)` receives state updates. `onFallback(reason)` is called,
- * after the call has been closed, when the live assistant cannot be used. Returns {stop, enableAudio}.
- */
-export function startCall(language, onChange, { wake = false, onFallback }) {
+/** Starts a call. `onChange(patch | fn)` receives state updates. Returns {stop, enableAudio}. */
+export function startCall(language, onChange, { wake = false } = {}) {
   const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
   const abort = new AbortController()
   const audio = new Set()
   let over = false
   let joinTimer = null
-  let silentTimer = null
   let finishPin = null // set while the PIN screen is open
   let noteCheck = null // set while the camera check runs
 
@@ -62,8 +55,6 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     if (over) return
     over = true
     clearTimeout(joinTimer)
-    clearTimeout(silentTimer)
-    window.removeEventListener('offline', goOffline)
     abort.abort()
     for (const element of audio) {
       element.muted = true
@@ -78,7 +69,6 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     onChange({
       status: error ? 'error' : 'idle',
       error,
-      offerDemo: Boolean(error),
       messages: null,
       payment: null,
       pin: null,
@@ -88,15 +78,6 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     })
   }
 
-  // The live assistant cannot be used: drop everything pending and hand over to demo mode.
-  const fallBack = (reason) => {
-    if (over) return
-    end()
-    onFallback(reason)
-  }
-  const goOffline = () => fallBack('No internet connection.')
-  window.addEventListener('offline', goOffline)
-
   const isAgent = (participant) => participant?.kind === ParticipantKind.AGENT
 
   const followAgent = (participant) => {
@@ -104,10 +85,6 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     const status = AGENT_STATUS[participant.attributes['lk.agent.state']]
     if (!status) return
     clearTimeout(joinTimer)
-    clearTimeout(silentTimer)
-    if (status === 'thinking' && !finishPin && !noteCheck) {
-      silentTimer = setTimeout(() => fallBack(ERRORS.silent), SILENT_TIMEOUT_MS)
-    }
     onChange({ status })
   }
 
@@ -118,7 +95,7 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     .on(RoomEvent.ParticipantDisconnected, (participant) => {
       if (isAgent(participant)) end()
     })
-    .on(RoomEvent.Disconnected, () => fallBack(ERRORS.lost))
+    .on(RoomEvent.Disconnected, () => end(ERRORS.lost))
     .on(RoomEvent.TrackSubscribed, (track) => {
       if (over || track.kind !== Track.Kind.Audio) return
       const element = track.attach()
@@ -167,7 +144,7 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
 
   // The user said stop. Answer first: ending the call here at once would drop the reply.
   onAgentRpc('drishti.stop', () => setTimeout(() => end(), 0))
-  onAgentRpc('drishti.providerNotice', (data) => setTimeout(() => fallBack(data.message || ERRORS.service), 0))
+  onAgentRpc('drishti.providerNotice', (data) => setTimeout(() => end(data.message || ERRORS.service), 0))
   onAgentRpc('drishti.showMessages', (data) => {
     if (typeof data.contact === 'string' && Array.isArray(data.thread)) onChange({ messages: data, payment: null, note: null })
   })
@@ -241,7 +218,7 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
   room.startAudio().catch(() => {})
 
   const connect = async () => {
-    joinTimer = setTimeout(() => fallBack(ERRORS.join), JOIN_TIMEOUT_MS)
+    joinTimer = setTimeout(() => end(ERRORS.join), JOIN_TIMEOUT_MS)
     const { serverUrl, participantToken } = await fetchToken(language, wake, abort.signal)
     if (over) return
     await room.connect(serverUrl, participantToken)
@@ -253,7 +230,7 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
       for (const publication of room.localParticipant.trackPublications.values()) publication.track?.stop()
       return room.disconnect()
     }
-    joinTimer = setTimeout(() => fallBack(ERRORS.join), JOIN_TIMEOUT_MS)
+    joinTimer = setTimeout(() => end(ERRORS.join), JOIN_TIMEOUT_MS)
     room.remoteParticipants.forEach(followAgent)
   }
 
@@ -262,7 +239,7 @@ export function startCall(language, onChange, { wake = false, onFallback }) {
     console.error('Voice session failed:', error)
     if (error.name === 'NotAllowedError') return end(ERRORS.mic)
     if (error.name === 'NotFoundError') return end(ERRORS.noMic)
-    fallBack(error instanceof SessionError ? error.message : ERRORS.token)
+    end(error instanceof SessionError ? error.message : ERRORS.token)
   })
 
   return {

@@ -1,5 +1,6 @@
 # One command:  docker compose up
-# Then open http://localhost:3000. No keys and no .env file are needed: the app runs in demo mode.
+# Then open http://localhost:3000. The app starts with no keys and no .env file; live voice then says
+# "key not set". For live voice add keys to .env and run:  docker compose --profile voice up
 services:
   web:
     build: .

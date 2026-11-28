@@ -8,7 +8,7 @@ Technical implementation document | One-day MVP build plan
 
 > **The one-day goal:** Deliver a genuinely usable voice-first demo: activate by a simple control or demonstrated wake phrase, speak a request, complete a simulated task, hear the result, and stop using voice. Prioritise reliability over feature count.
 
-> **Update, 27 November 2026:** For now the prototype supports Hindi, English and Hinglish only, has three simple pages, and uses a LiveKit voice agent. Where this scope differs, [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) applies.
+> **Update, 27 November 2026:** For now the prototype supports Hindi, English and Hinglish only, has three simple pages, and uses a LiveKit voice agent. Demo mode and the offline fallback were later removed. Where this scope differs, [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) applies.
 
 ---
 
