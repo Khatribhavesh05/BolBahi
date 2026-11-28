@@ -23,7 +23,7 @@ export default function StopButton() {
   return (
     <>
       {/* room under the page so the bar never covers the last of it */}
-      <div aria-hidden="true" className="h-32" />
+      <div aria-hidden="true" className="h-60 sm:h-32" />
       <div lang={t.tag} className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-line bg-bg px-4 py-3">
         <button
           ref={button}
