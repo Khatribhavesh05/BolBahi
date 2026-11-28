@@ -1,4 +1,4 @@
-"""What the model may ask for. Each returns None when code has already answered."""
+"""What the model may ask for. Each returns None when code is answering."""
 
 from collections.abc import Callable
 
@@ -10,44 +10,57 @@ from flow import ConversationFlow
 
 def build_tools(flow: ConversationFlow, last_user_text: Callable[[], str]) -> list[Tool]:
     @function_tool
-    async def read_latest_message(contact: str) -> str | None:
-        """Read out the newest message from a contact. The system speaks it; add nothing.
+    async def read_document(text: str = "") -> str | None:
+        """Read the loaded document aloud, from where it was left. The system speaks; add nothing.
 
         Args:
-            contact: The contact the user named, such as "Beti" or "Rahul".
+            text: Leave empty. Only if the user asked to hear words they said themselves, those
+                words copied unchanged.
         """
-        return flow.read_latest(contact)
+        return flow.read(text, last_user_text())
 
     @function_tool
-    async def start_reply(contact: str, text: str = "") -> str | None:
-        """Begin a reply to a contact. The system speaks the next line; add nothing.
+    async def explain_simply(text: str = "", language: str = "") -> str | None:
+        """Explain the loaded document in simple words. The system speaks; add nothing.
 
         Args:
-            contact: The contact the user named.
-            text: Only if the user already said the exact words to send, those words copied
-                unchanged. Otherwise leave empty.
+            text: Leave empty; the system already has the document.
+            language: Only if the user asked for this explanation in a particular language, its
+                name, such as "Tamil".
         """
-        return flow.start_reply(contact, text, last_user_text())
+        return flow.explain(language)
 
     @function_tool
-    async def start_payment(payee: str = "", amount: float = 0) -> str | None:
-        """Begin a practice payment. The system reads it back and speaks the next line; add nothing.
+    async def answer_question(question: str) -> str | None:
+        """Answer a question about the loaded document. The system speaks; add nothing.
 
         Args:
-            payee: Who the user wants to pay, as they said it. Empty if they did not say.
-            amount: Whole rupees the user said. 0 if they did not say. Never choose it yourself.
+            question: What the user wants to know, in their words.
         """
-        return flow.start_payment(payee, amount, last_user_text())
+        return flow.answer(question)
 
     @function_tool
-    async def identify_banknote() -> None:
-        """Turn on the camera and check which rupee note the user is holding. The system speaks
-        the next lines; add nothing."""
-        flow.identify_note()
+    async def check_scam(text: str = "") -> str | None:
+        """Check whether a message may be a scam. The system speaks; add nothing.
+
+        Args:
+            text: Only if the user said the suspicious words themselves, copied unchanged.
+                Empty to check the loaded document.
+        """
+        return flow.check_scam(text, last_user_text())
+
+    @function_tool
+    async def set_language(lang: str) -> str | None:
+        """Change the language Drishti speaks, only when the user asks. The system speaks.
+
+        Args:
+            lang: The language name or code, such as "Tamil", "hi", "hinglish" or "en".
+        """
+        return flow.set_language(lang)
 
     @function_tool
     async def end_session() -> None:
         """Say goodbye and end the call. Only when the user says they are finished."""
         flow.finish()
 
-    return [read_latest_message, start_reply, start_payment, identify_banknote, end_session]
+    return [read_document, explain_simply, answer_question, check_scam, set_language, end_session]

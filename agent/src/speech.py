@@ -17,6 +17,7 @@ from collections.abc import AsyncIterable, Callable
 from pathlib import Path
 
 from language import (
+    EXTRA_LANGUAGES,
     Language,
     SentenceLanguage,
     number_language,
@@ -671,6 +672,12 @@ def make_speak_transform(
     async def speak_transform(text: AsyncIterable[str]) -> AsyncIterable[str]:
         max_sentences = _limit("SPEAK_MAX_SENTENCES")
         max_chars = _limit("SPEAK_MAX_CHARS")
+        # The number rewriting below knows English and Hindi only: other languages go to the voice
+        # as written.
+        if reply_language() in EXTRA_LANGUAGES:
+            async for chunk in text:
+                yield chunk
+            return
         sentences = chars = 0
         capped = False
         async for written, spoken in _speak_pairs(

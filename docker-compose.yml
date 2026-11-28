@@ -25,4 +25,4 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
       LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
-      MAX_CALL_S: ${MAX_CALL_S:-300}
+      MAX_CALL_S: ${MAX_CALL_S:-900}

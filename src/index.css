@@ -1,26 +1,196 @@
 @import 'tailwindcss';
 
-/* Design tokens: docs/SYSTEM_DESIGN.md section 14 */
+/*
+  Design tokens (Tailwind v4 keeps them here, not in a config file).
+  Colours are CSS variables so light, dark and high contrast share one set of class names.
+  Text pairs are at least 7:1; borders, buttons and the focus ring at least 3:1.
+*/
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-on-brand: var(--on-brand);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-line: var(--primary-line);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-danger-line: var(--danger-line);
+  --color-notice: var(--notice);
+  --color-alert: var(--alert);
+  --color-alert-ink: var(--alert-ink);
+  --shadow-card: var(--card-shadow);
+  --shadow-raised: var(--raised-shadow);
+}
+
 @theme {
-  --color-bg: #000000;
-  --color-text: #ffffff;
-  --color-accent: #ffd60a;
-  --color-danger: #ff6b6b;
+  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --text-sm: 1rem; /* 20px: the smallest text used */
+  --text-base: 1rem; /* 18px */
+  --text-lg: 1.125rem;
+  --text-caption: 1.3rem; /* 23px */
+  --text-caption--line-height: 1.6;
+  --text-title: 1.4rem;
+  --text-title--line-height: 1.35;
+  --text-display: 1.9rem;
+  --text-display--line-height: 1.25;
+  --radius-card: 1rem;
+  --radius-control: 0.75rem;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #fbf7f0;
+  --surface: #ffffff;
+  --ink: #14163a;
+  --muted: #363a60;
+  --line: #5c6090;
+  --brand: #1d2158;
+  --on-brand: #ffffff;
+  --primary: #ffb02e;
+  --on-primary: #14163a;
+  --primary-line: #14163a;
+  --danger: #9a0f16;
+  --on-danger: #ffffff;
+  --danger-line: #4d0609;
+  --notice: #fff0d1;
+  --alert: #fde8e8;
+  --alert-ink: #6e090e;
+  --focus: #1d2158;
+  --card-shadow: 0 1px 2px rgb(20 22 58 / 0.08), 0 4px 16px rgb(20 22 58 / 0.06);
+  --raised-shadow: 0 6px 0 rgb(20 22 58 / 0.22);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d0f2b;
+    --surface: #181b42;
+    --ink: #f8f4ea;
+    --muted: #d9d7ec;
+    --line: #9a9dca;
+    --brand: #282d6e;
+    --on-brand: #ffffff;
+    --primary: #ffbe55;
+    --on-primary: #14163a;
+    --primary-line: #ffe2ae;
+    --danger: #ffa29c;
+    --on-danger: #240305;
+    --danger-line: #ffd9d6;
+    --notice: #33290f;
+    --alert: #3d1014;
+    --alert-ink: #ffdcda;
+    --focus: #ffd27d;
+    --card-shadow: none;
+    --raised-shadow: 0 6px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Chosen with the High contrast button; wins over the system theme. */
+:root[data-contrast='high'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --ink: #ffff00;
+  --muted: #ffff00;
+  --line: #ffff00;
+  --brand: #000000;
+  --on-brand: #ffff00;
+  --primary: #ffff00;
+  --on-primary: #000000;
+  --primary-line: #ffffff;
+  --danger: #ffff00;
+  --on-danger: #000000;
+  --danger-line: #ffffff;
+  --notice: #000000;
+  --alert: #000000;
+  --alert-ink: #ffff00;
+  --focus: #ffffff;
+  --card-shadow: none;
+  --raised-shadow: none;
 }
 
 html {
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 125%; /* 20px, and still follows the browser's own text size */
+  /* keep the focused control clear of the fixed Stop bar */
+  scroll-padding-bottom: 8rem;
 }
 
 body {
   margin: 0;
-  font-size: 1.5rem; /* 24px */
-  line-height: 1.5;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* Devanagari reads small beside Latin text at the same size. */
+[lang='hi'] {
+  font-size: 1.08em;
+  line-height: 1.75;
+}
+[lang='hi'] [lang='hi'] {
+  font-size: 1em;
 }
 
 :focus-visible {
-  outline: 4px solid var(--color-accent);
-  outline-offset: 4px;
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+/* On the dark header bar the ring has to be light. */
+.on-brand :focus-visible {
+  outline-color: var(--on-brand);
+}
+
+/* The talk button's states. Every state also has a text label; motion is extra. */
+@keyframes ring {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+@keyframes wave {
+  50% {
+    transform: scaleY(0.3);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ring-pulse {
+  animation: ring 1.6s ease-out infinite;
+}
+.wave-bar {
+  animation: wave 0.9s ease-in-out infinite;
+}
+.spinner {
+  animation: spin 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Windows high contrast removes backgrounds: keep every button outlined. */
+@media (forced-colors: active) {
+  button,
+  .button {
+    border: 2px solid ButtonText;
+  }
 }

@@ -1,29 +1,36 @@
+import { useText } from '../i18n.js'
 import { useSession } from '../voice/useSession.js'
+import useTalkState from '../voice/useTalkState.js'
 
-const TEXT = {
-  idle: 'Drishti is off',
-  connecting: 'Connecting. Please wait.',
-  listening: 'Listening',
-  thinking: 'Thinking',
-  speaking: 'Drishti is speaking',
-  error: 'Drishti stopped',
+// Says every change of state to a screen reader, on whichever page is open.
+export function StateAnnouncer() {
+  const state = useTalkState()
+  const t = useText()
+  return (
+    <p role="status" aria-live="polite" lang={t.tag} className="sr-only">
+      {t.state[state]}
+    </p>
+  )
 }
 
 export default function StatusBanner() {
-  const { status, error } = useSession()
-  // While Drishti is on, only that is announced, so a screen reader does not talk over her. The
-  // visible text follows every state.
-  const on = ['listening', 'thinking', 'speaking'].includes(status)
-  const announcement = on ? 'Drishti is on' : TEXT[status]
+  const { error, active } = useSession()
+  const state = useTalkState()
+  const t = useText()
   return (
-    <>
-      <p aria-hidden="true" data-status className="rounded-lg border-2 border-text p-4 text-center text-3xl font-bold">
-        {TEXT[status]}
+    <div className="w-full text-center">
+      <p aria-hidden="true" data-status={state} className="text-display font-extrabold">
+        {t.state[state]}
       </p>
-      <p role="status" className="sr-only">
-        {announcement}
-      </p>
-      <div role="alert">{error && <p className="mt-4 font-bold text-danger">Problem: {error}</p>}</div>
-    </>
+      <p className="text-muted">{active ? t.talkHint.on : t.talkHint.off}</p>
+      <div role="alert">
+        {error && (
+          <p className="mt-3 rounded-control border-2 border-alert-ink bg-alert p-4 font-bold text-alert-ink">
+            {/* The error text comes from the call code, in English. */}
+            {t.problem}: <span lang="en">{error}</span>
+          </p>
+        )}
+      </div>
+    </div>
   )
 }

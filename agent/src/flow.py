@@ -1,412 +1,439 @@
-"""What happens to messages, payments and the banknote check, decided in code: read-back, dictation,
-yes or no, the PIN step, the camera step and stop.
+"""What happens to a document, decided in code: loading it, the yes or no offer, explaining,
+answering, the scam check, the medicine reading, reading aloud, the language and stop.
 
-The model only says which task, and who and how much. There is no tool it can call to send or pay:
-that happens only after the whole read-back has played and the user's next whole utterance is an
-explicit yes. For a payment the microphone is then off while a demo PIN is typed, and the page
-reports only "submitted" or "cancelled": the digits never leave it.
-See docs/SYSTEM_DESIGN.md sections 3, 7 and 8.
+The model only says which of these the user asked for. It never sees the document's words: those
+go to a separate request with no tools (reader.py), and what comes back is spoken here, outside
+the conversation history.
 """
 
 import asyncio
 import logging
-import re
-from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable, Coroutine
 from typing import Any
 
+from audiobook import Audiobook
 from closing import closing_for
-from language import Language
-from lines import line
-from tools.banknote import read_result
+from documents import Document, chunk, command, safe_to_say, scam_flags, warn_unasked
+from language import EXTRA_LANGUAGES, Language
+from languages import find_language, needs_translation, source_language
+from lines import LINES, line
+from reader import Reader
 from tools.confirm import classify_answer
-from tools.messages import MessageStore, is_scam, without_links
-from tools.payees import MAX_RUPEES, MIN_RUPEES, PayeeList, whole_amount
 from tools.stop import is_stop
 from tools.text import normalise
 
 logger = logging.getLogger("agent.flow")
 
 ANSWER_TIMEOUT_S = 30.0
-PIN_TIMEOUT_S = 70.0  # a little longer than the page waits, so the page normally answers first
-CAMERA_TIMEOUT_S = 35.0
-MAX_UNCLEAR = 1  # asked once more, then cancelled
-MAX_REREADS = 2
-
-_NUMBER = re.compile(r"\d+(?:,\d+)*(?:\.\d+)?")
-
-
-@dataclass
-class Dictation:
-    contact: str
-
-
-@dataclass
-class Confirmation:
-    contact: str  # who the reply or the money goes to
-    text: str = ""  # a reply
-    amount: int | None = None  # a payment
-    speech: Any = None  # the read-back being played
-    unclear: int = 0
-    rereads: int = 0
-
-    @property
-    def heard(self) -> bool:
-        return self.speech is not None and self.speech.done() and not self.speech.interrupted
-
-
-@dataclass(eq=False)
-class PinEntry:
-    payee: str
-    amount: int
-
-
-@dataclass(eq=False)
-class CameraCheck:
-    pass
-
-
-Pending = Dictation | Confirmation | PinEntry | CameraCheck
-# Steps that a new request or a stray word must not interrupt. Only "stop" ends them from here.
-LOCKED = (PinEntry, CameraCheck)
-
-_NOTE_LINES = {"uncertain": "note_unsure", "error": "note_error", "denied": "camera_denied", "cancelled": "cancelled"}
-
-
-async def _no_pin_screen(_: dict) -> str:
-    return "cancelled"
-
-
-async def _no_camera() -> None:
-    return None
+ACTIONS = ("explain", "read", "scam")
+NO_DOCUMENT = "no_document"
 
 
 class ConversationFlow:
     def __init__(
         self,
-        store: MessageStore,
+        reader: Reader,
         *,
-        say: Callable[[str], Any],
+        say: Callable[..., Any],
         language: Callable[[], Language],
         push: Callable[[str, dict], Any],
         end: Callable[[], Any],
-        payees: PayeeList | None = None,
-        set_dictating: Callable[[bool], Any] = lambda _: None,
-        set_mic: Callable[[bool], Any] = lambda _: None,
-        open_pin: Callable[[dict], Awaitable[str | None]] = _no_pin_screen,
-        capture_note: Callable[[], Awaitable[str | None]] = _no_camera,
+        change_language: Callable[[str], Any] = lambda _: None,
+        set_pace: Callable[[float | None], Any] = lambda _: None,
         resume_idle: Callable[[], Any] = lambda: None,
         timeout_s: float = ANSWER_TIMEOUT_S,
     ) -> None:
-        self.store = store
-        self.payees = payees or PayeeList.load()
+        """`say(text, record)` speaks a string or an async stream of text. `record=False` keeps
+        it out of the history the main model reads."""
+        self.reader = reader
         self._say = say
         self._language = language
         self._push = push
         self._end = end
-        self._set_dictating = set_dictating
-        self._set_mic = set_mic
-        self._open_pin = open_pin
-        self._capture_note = capture_note
+        self._change_language = change_language
+        self._set_pace = set_pace
         self._resume_idle = resume_idle
         self.timeout_s = timeout_s
-        self._pending: Pending | None = None  # one at a time
+        self.document: Document | None = None
+        self.book: Audiobook | None = None
+        self._source = "en"
+        self._said_untranslated = False
+        self._offer = False  # a yes or no is being waited for
         self._timer: asyncio.TimerHandle | None = None
-        self._step_task: asyncio.Task | None = None  # the PIN or camera step
+        self._task: asyncio.Task | None = None
         self.stopped = False
-        # True from a send, payment or cancel until the user says something other than yes or no
+        # True from a yes or no until the user says something else
         self._just_resolved = False
+
+    # Set by the agent: called when the user's own words changed the reply language.
+    language_changed: Callable[[str], Any] = staticmethod(lambda _: None)
+
+    @property
+    def working(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    @property
+    def reading(self) -> bool:
+        return self.book is not None and self.book.playing
 
     @property
     def busy(self) -> bool:
-        """True while an answer, a dictation, a PIN or a camera picture is being waited for."""
-        return self._pending is not None
+        """True while a quiet user must not be reminded or hung up on."""
+        return self._offer or self.working or self.reading
 
     @property
-    def dictating(self) -> bool:
-        return isinstance(self._pending, Dictation)
+    def offering(self) -> bool:
+        return self._offer
 
-    @property
-    def entering_pin(self) -> bool:
-        return isinstance(self._pending, PinEntry)
+    # ---- speaking ----------------------------------------------------------------------------
 
-    @property
-    def locked(self) -> bool:
-        return isinstance(self._pending, LOCKED)
+    async def _fixed(self, key: str, language: str, values: dict[str, str]) -> str:
+        """A fixed line in an extra language: the English one translated, then filled in."""
+        template = LINES[key]["en"]
+        translated = await self.reader.translate(template, language)
+        if translated is not None:
+            try:
+                if all(f"{{{name}}}" in translated for name in values):
+                    return translated.format(**values) if values else translated
+            except (KeyError, IndexError, ValueError):
+                pass
+        return line(key, "en", **values)
 
-    def takes(self, text: str) -> bool:
-        """True if code, not the model, deals with this turn."""
-        return (
-            self.stopped
-            or self.busy
-            or is_stop(text)
-            or (self._just_resolved and classify_answer(text) != "unclear")
+    def speak(self, *keys: str | tuple[str, dict[str, str]]) -> Any:
+        """Say fixed lines, one after the other, as one reply."""
+        language = self._language()
+        parts = [(k, {}) if isinstance(k, str) else k for k in keys]
+        if language not in EXTRA_LANGUAGES:
+            return self._say(" ".join(line(k, language, **v) for k, v in parts), True)
+
+        async def translated() -> AsyncIterator[str]:
+            for key, values in parts:
+                yield await self._fixed(key, language, values) + " "
+
+        return self._say(translated(), True)
+
+    # ---- the document ------------------------------------------------------------------------
+
+    def load(self, document: Document, position: int = 0, rate: float = 1.0, action: str = "") -> None:
+        """A new document from the page. `action` is what its button asked for, if anything."""
+        if self.stopped:
+            return
+        self._cancel_all()
+        self.document = document
+        self._source = source_language(document.text)
+        self._said_untranslated = False
+        self.book = Audiobook(
+            chunk(document.text),
+            say=lambda words: self._say(words, False),
+            prepare=self._prepare,
+            set_pace=self._set_pace,
+            changed=self._show_reader,
+            finished=self._book_finished,
+            position=position,
+            rate=rate,
         )
+        self._just_resolved = False
+        self._show_reader()
+        keys: list[str] = [f"ready_{document.doc_type}"]
+        if document.truncated:
+            keys.append("truncated")
+        flags = scam_flags(document.text)
+        if document.doc_type != "medicine" and warn_unasked(flags):
+            keys += ["scam_warning", "call_official"]
+            self._show_scam("risky", flags[0])
+        if action in ACTIONS:
+            self.speak(*keys)
+            {"explain": self.explain, "read": self.read, "scam": self.check_scam}[action]()
+            return
+        self._offer = True
+        speech = self.speak(*keys, "offer_explain")
 
-    # ---- what the model may ask for ------------------------------------------------------------
+        def start_timer(_: Any) -> None:
+            if self._offer and self.document is document:
+                self._timer = asyncio.get_running_loop().call_later(self.timeout_s, self._offer_expired)
 
-    def read_latest(self, contact: str) -> str | None:
-        """Say the newest message as written. A returned string is for the model to answer from."""
-        if self.stopped or self.locked:
+        speech.add_done_callback(start_timer)
+
+    # ---- what the model or the page may ask for ----------------------------------------------
+    # Each returns None when code is answering, or a note the model answers from.
+
+    def explain(self, language: str = "") -> str | None:
+        if self.stopped:
             return None
-        name = self.store.find(contact)
-        if name is None:
-            return self._unknown("contact", contact, self.store.names)
-        self._set_pending(None)
-        message = self.store.latest(name)
-        spoken = line("message", self._language(), contact=name, text=without_links(message))
-        if is_scam(message):
-            spoken = f"{line('scam_warning', self._language())} {spoken}"
-        self._show(name)
-        self._say(spoken)
-        return None
-
-    def start_reply(self, contact: str, text: str = "", heard: str = "") -> str | None:
-        """Begin a reply. `text` is used only if it is word for word in `heard`, what the user said."""
-        if self.stopped or self.locked:
+        document = self._open_request()
+        if document is None:
             return None
-        name = self.store.find(contact)
-        if name is None:
-            return self._unknown("contact", contact, self.store.names)
+        wanted = find_language(language) or self._language()
+        if document.doc_type == "medicine":
+            return self._start(self._medicine(document))
+        return self._start(self._from_model(document, self.reader.explain(document, wanted)))
+
+    def answer(self, question: str) -> str | None:
+        if self.stopped:
+            return None
+        if not (question or "").strip():
+            return "No question was given. Ask the user what they want to know."
+        document = self._open_request()
+        if document is None:
+            return None
+        if document.doc_type == "medicine":
+            return self._start(self._medicine(document, asked=True))
+        request = self.reader.answer(document, question, self._language())
+        return self._start(self._from_model(document, request))
+
+    def read(self, text: str = "", heard: str = "") -> str | None:
+        """Read the document aloud from where it was left. `text` is read instead only if it is
+        word for word what the user said."""
+        if self.stopped:
+            return None
         words = normalise(text)
         if words and f" {words} " in f" {normalise(heard)} ":
-            self._confirm_reply(name, text.strip())
-        else:
-            self._set_pending(Dictation(name))
-            self._show(name)
-            self._speak_and_wait(line("ask_reply", self._language(), contact=name))
-        return None
-
-    def start_payment(self, payee: str, amount: object, heard: str = "") -> str | None:
-        """Begin a practice payment: check who and how much, then read both back."""
-        if self.stopped or self.locked:
+            self._open_request(need_document=False)
+            self._say(safe_to_say(text.strip()), False)
             return None
-        name = self.payees.find(payee)
-        if name is None:
-            return self._unknown("payee", payee, self.payees.names)
-        rupees = whole_amount(amount)
-        if rupees is None:
-            return (
-                f"The amount is missing or not allowed. It must be whole rupees from {MIN_RUPEES} to "
-                f"{MAX_RUPEES}. Ask the user how much. Never choose it yourself."
-            )
-        # If the user's words held a number, the amount has to be one of those numbers.
-        numbers = [float(n.replace(",", "")) for n in _NUMBER.findall(heard)]
-        if numbers and rupees not in numbers:
-            return "That amount is not the one the user said. Ask the user to say the amount again."
-        pending = Confirmation(name, amount=rupees)
-        self._set_pending(pending)
-        self._show_payment(name, rupees, "waiting")
-        self._read_back(pending)
-        return None
-
-    def identify_note(self) -> str | None:
-        """Say that the camera is coming on, then ask the page for one picture and its result."""
-        if self.stopped or self.locked:
+        document = self._open_request()
+        if document is None:
             return None
-        pending = CameraCheck()
-        self._set_pending(pending)
-        announcement = self._say(line("camera_on", self._language()))
-
-        def open_camera(_: Any) -> None:
-            if self._pending is pending:
-                self._step_task = asyncio.get_running_loop().create_task(self._camera_step(pending))
-
-        announcement.add_done_callback(open_camera)
+        if document.doc_type == "medicine":
+            return self._start(self._medicine(document))
+        self.book.play()
         return None
+
+    def check_scam(self, text: str = "", heard: str = "") -> str | None:
+        """Check words the user said, or else the document."""
+        if self.stopped:
+            return None
+        words = normalise(text)
+        said = text if words and f" {words} " in f" {normalise(heard)} " else ""
+        document = self._open_request(need_document=not said)
+        target = said or (document.text if document else "")
+        if not target:
+            return None
+        return self._start(self._scam(target, document))
+
+    def set_language(self, wanted: str) -> str | None:
+        if self.stopped:
+            return None
+        code = find_language(wanted)
+        if code is None:
+            return f"{wanted!r} is not a language that can be spoken. Ask the user to choose another one."
+        resume = self.reading
+        self._open_request(need_document=False)
+        self._change_language(code)
+        self._push("drishti.language", {"language": code})
+        speech = self.speak("language_set")
+        if resume:
+            speech.add_done_callback(lambda done: None if done.interrupted else self.book.play())
+        return None
+
+    def control(self, action: str) -> bool:
+        """A button on the page."""
+        if self.stopped:
+            return False
+        if action == "unclear":  # the page could not read a photo
+            self._open_request(need_document=False)
+            self.speak("unclear_photo")
+            return True
+        if action in ACTIONS:
+            self._offer_off()
+            {"explain": self.explain, "read": self.read, "scam": self.check_scam}[action]()
+            return True
+        if self.book is None or action not in ("play", "pause", "next", "back", "slower", "faster"):
+            return False
+        if self.document.doc_type == "medicine":  # never read out in full
+            self.explain()
+            return True
+        self._offer_off()
+        self._cancel_task()
+        self.book.act(action, resume=action in ("next", "back"))
+        return True
 
     def finish(self) -> None:
         """The user says they are done: goodbye, then the call ends."""
-        if self.stopped or self.locked:
+        if self.stopped:
             return
-        self._set_pending(None)
-        speech = self._say(closing_for(self._language()))
+        self._cancel_all()
+        goodbye = closing_for(self._language() if self._language() not in EXTRA_LANGUAGES else "en")
+        speech = self._say(goodbye, True)
         speech.add_done_callback(lambda _: self.stop())
 
-    # ---- what the user says ----------------------------------------------------------------------
+    # ---- what the user says --------------------------------------------------------------------
+
+    def takes(self, text: str) -> bool:
+        """True if code, not the model, deals with this turn."""
+        if self.stopped or is_stop(text):
+            return True
+        if self.book is not None and not self._offer and command(text):
+            return True
+        return (self._offer or self._just_resolved) and classify_answer(text) != "unclear"
 
     def handle_turn(self, text: str) -> bool:
         """True if the turn was dealt with here, so the model must not answer it."""
         if not self.takes(text):
+            # the model's turn: the talk has moved on
             self._just_resolved = False
+            self._offer_off()
+            if self.book is not None:
+                self.book.pause()
             return False
         if self.stopped:
             return True
         if is_stop(text):
             self.stop()
             return True
-        pending = self._pending
-        if isinstance(pending, LOCKED):
-            # PIN: the mic is off, so this is left over. Camera: only "stop" counts (handled above).
+        if self._offer:
+            answer = classify_answer(text)
+            self._offer_off()
+            self._just_resolved = True
+            if answer == "yes":
+                self.explain()
+            else:
+                self.speak("declined")
             return True
-        if isinstance(pending, Dictation):
-            if not normalise(text):
-                return True
-            self._confirm_reply(pending.contact, text.strip())
-            return True
-        if isinstance(pending, Confirmation):
-            self._answer(pending, classify_answer(text))
+        action = command(text)
+        if action and self.book is not None:
+            self._cancel_task()
+            if self.document is not None and self.document.doc_type == "medicine":
+                self.explain()
+            else:
+                self.book.act(action)
             return True
         # A late or repeated yes or no. The model must not guess what it was for.
-        self._say(line("nothing_waiting", self._language()))
+        self.speak("nothing_waiting")
         return True
 
     def stop(self) -> None:
         if self.stopped:
             return
         self.stopped = True
-        self._set_pending(None)
+        self._cancel_all()
         self._end()
 
     def close(self) -> None:
-        """The call is over: no timer or PIN step may speak afterwards."""
+        """The call is over: no timer or request may speak afterwards."""
         self.stopped = True
-        self._set_pending(None)
-        if self._step_task is not None:
-            self._step_task.cancel()
+        self._offer_off()
+        self._cancel_task()
 
-    # ---- inside ----------------------------------------------------------------------------------
+    # ---- inside --------------------------------------------------------------------------------
 
-    def _answer(self, pending: Confirmation, answer: str) -> None:
-        if answer == "no":
-            return self._cancel()
-        if not pending.heard:
-            # Whatever was said, it was not an answer to the whole read-back: read it again.
-            pending.rereads += 1
-            if pending.rereads > MAX_REREADS:
-                return self._cancel()
-            return self._read_back(pending)
-        if answer == "yes":
-            if pending.amount is not None:
-                return self._ask_pin(pending.contact, pending.amount)
-            self._set_pending(None)
-            self._just_resolved = True
-            self.store.send(pending.contact, pending.text)
-            self._show(pending.contact, status="sent")
-            self._say(line("reply_sent", self._language()))
-            return None
-        pending.unclear += 1
-        if pending.unclear > MAX_UNCLEAR:
-            return self._cancel()
-        return self._read_back(pending, line("unclear_yes_no", self._language()))
-
-    def _confirm_reply(self, contact: str, text: str) -> None:
-        pending = Confirmation(contact, text=text)
-        self._set_pending(pending)
-        self._show(contact, draft=text, status="waiting")
-        self._read_back(pending)
-
-    def _ask_pin(self, payee: str, amount: int) -> None:
-        pending = PinEntry(payee, amount)
-        self._set_pending(pending)  # the mic goes off here, before anything else
-        self._show_payment(payee, amount, "pin")
-        warning = self._say(line("pin_prompt", self._language()))
-
-        def open_screen(_: Any) -> None:
-            if self._pending is pending:
-                self._step_task = asyncio.get_running_loop().create_task(self._pin_step(pending))
-
-        warning.add_done_callback(open_screen)
-
-    async def _pin_step(self, pending: PinEntry) -> None:
-        details = {"payee": pending.payee, "amount": pending.amount}
-        try:
-            result = await asyncio.wait_for(self._open_pin(details), PIN_TIMEOUT_S)
-        except Exception:
-            logger.warning("the PIN step failed", exc_info=True)
-            result = None
-        if self._pending is not pending:  # stopped meanwhile
+    async def _from_model(self, document: Document, request: Coroutine) -> None:
+        text = await request
+        if not self._current(document):
             return
-        self._set_pending(None)
-        self._just_resolved = True
-        paid = result == "submitted"  # nothing else counts
-        self._show_payment(pending.payee, pending.amount, "success" if paid else "cancelled")
-        self._say(line("payment_ok" if paid else "cancelled", self._language()))
-        self._resume_idle()
+        if text is None:
+            self.speak("failed")
+        else:
+            self._push("drishti.answer", {"text": text})
+            self._say(text, False)
 
-    async def _camera_step(self, pending: CameraCheck) -> None:
-        try:
-            raw = await asyncio.wait_for(self._capture_note(), CAMERA_TIMEOUT_S)
-        except Exception:
-            logger.warning("the camera step failed", exc_info=True)
-            raw = None
-        if self._pending is not pending:  # stopped meanwhile
+    async def _scam(self, text: str, document: Document | None) -> None:
+        found = set(scam_flags(text))
+        seen = await self.reader.scam_signs(text)
+        if self.stopped or self.document is not document:
             return
-        self._set_pending(None)
-        status, value = read_result(raw)
-        if value is not None:
-            self._say(line("note_result", self._language(), amount=str(value)))
+        flags = scam_flags(text) + [f for f in (seen or []) if f not in found]
+        if flags:
+            verdict, key = "risky", f"risky_{flags[0]}"
+        elif seen is not None:
+            verdict, key = "normal", "looks_normal"
         else:
-            self._say(line(_NOTE_LINES[status], self._language()))
-        self._resume_idle()
+            verdict, key = "unknown", "scam_unknown"
+        self._show_scam(verdict, flags[0] if flags else "")
+        self.speak(key, "call_official")
 
-    def _read_back(self, pending: Confirmation, before: str = "") -> None:
-        if pending.amount is None:
-            read_back = line("confirm_reply", self._language(), contact=pending.contact, text=pending.text)
-        else:
-            read_back = line("confirm_payment", self._language(), payee=pending.contact, amount=str(pending.amount))
-        pending.speech = self._speak_and_wait(f"{before} {read_back}".strip())
+    async def _medicine(self, document: Document, asked: bool = False) -> None:
+        facts = await self.reader.medicine(document)
+        if not self._current(document):
+            return
+        if facts is None:
+            self.speak("failed", "ask_doctor")
+            return
+        keys: list[Any] = ["medicine_only"] if asked else []
+        for field in ("name", "expiry", "dosage"):
+            value = facts[field]
+            keys.append((f"medicine_{field}", {"value": value}) if value else f"medicine_no_{field}")
+        self.speak(*keys, "ask_doctor")
 
-    def _speak_and_wait(self, text: str) -> Any:
-        """Say a line that asks for an answer; the time to answer starts when it stops playing."""
-        self._cancel_timer()
-        pending = self._pending
-        speech = self._say(text)
+    async def _prepare(self, text: str) -> str:
+        """One chunk as it will be spoken: translated if the document is in another language."""
+        language = self._language()
+        text = safe_to_say(text)  # before it is translated or spoken
+        if needs_translation(self._source, language):
+            translated = await self.reader.translate(text, language)
+            if translated is None:
+                if self._said_untranslated:  # said once for a document, not before every sentence
+                    return text
+                self._said_untranslated = True
+                return f"{line('no_translation', language)} {text}"
+            return safe_to_say(translated)
+        return text
 
-        def start_timer(done: Any) -> None:
-            if self._pending is not pending or pending is None:
+    def _open_request(self, need_document: bool = True) -> Document | None:
+        """A new request replaces whatever was going on."""
+        self._offer_off()
+        self._cancel_task()
+        if self.book is not None:
+            self.book.pause()
+        if need_document and self.document is None:
+            self.speak(NO_DOCUMENT)
+        return self.document
+
+    def _start(self, work: Coroutine) -> None:
+        self._task = asyncio.get_running_loop().create_task(work)
+
+        def done(task: asyncio.Task) -> None:
+            if task.cancelled():
                 return
-            if isinstance(pending, Confirmation) and pending.speech is not done:
-                return  # an older read-back
-            self._cancel_timer()
-            self._timer = asyncio.get_running_loop().call_later(self.timeout_s, self._timed_out)
+            if task.exception() is not None:
+                logger.warning("a document request failed", exc_info=task.exception())
+                if not self.stopped:
+                    self.speak("failed")
+            self._resume_idle()
 
-        speech.add_done_callback(start_timer)
-        return speech
+        self._task.add_done_callback(done)
 
-    def _timed_out(self) -> None:
-        if self._pending is None:
-            return
-        self._cancel()
+    def _current(self, document: Document) -> bool:
+        return not self.stopped and self.document is document
+
+    def _book_finished(self) -> None:
+        self.speak("book_end")
         self._resume_idle()
 
-    def _cancel(self) -> None:
-        pending = self._pending
-        self._set_pending(None)
-        self._just_resolved = True
-        if isinstance(pending, Confirmation) and pending.amount is not None:
-            self._show_payment(pending.contact, pending.amount, "cancelled")
-        elif isinstance(pending, (Dictation, Confirmation)):
-            self._show(pending.contact, status="cancelled")
-        self._say(line("cancelled", self._language()))
+    def _offer_expired(self) -> None:
+        self._offer_off()
+        self._resume_idle()
 
-    def _set_pending(self, pending: "Pending | None") -> None:
-        self._cancel_timer()
-        was_dictating, was_entering = self.dictating, self.entering_pin
-        self._pending = pending
-        if pending is not None:
-            self._just_resolved = False
-        if self.dictating != was_dictating:
-            self._set_dictating(self.dictating)
-        if self.entering_pin != was_entering:
-            self._set_mic(not self.entering_pin)
-
-    def _cancel_timer(self) -> None:
+    def _offer_off(self) -> None:
+        self._offer = False
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
 
-    def _show(self, contact: str, draft: str = "", status: str = "") -> None:
+    def _cancel_task(self) -> None:
+        if self._task is not None:
+            self._task.cancel()
+            self._task = None
+
+    def _cancel_all(self) -> None:
+        self._offer_off()
+        self._cancel_task()
+        if self.book is not None:
+            self.book.pause()
+
+    def _show_reader(self) -> None:
+        if self.book is None or self.document is None:
+            return
         self._push(
-            "drishti.showMessages",
-            {"contact": contact, "thread": self.store.thread(contact), "draft": draft, "status": status},
+            "drishti.reader",
+            {
+                "docId": self.document.doc_id,
+                "index": self.book.index,
+                "total": len(self.book.chunks),
+                "playing": self.book.playing,
+                "rate": self.book.rate,
+            },
         )
 
-    def _show_payment(self, payee: str, amount: int, status: str) -> None:
-        self._push("drishti.showPayment", {"payee": payee, "amount": amount, "status": status})
-
-    def _unknown(self, kind: str, said: str, known: list[str]) -> str:
-        return (
-            f"There is no single {kind} called {said!r}. The {kind}s are: {', '.join(known)}. "
-            "Ask the user which one they mean."
-        )
+    def _show_scam(self, verdict: str, flag: str) -> None:
+        self._push("drishti.scam", {"verdict": verdict, "flag": flag})

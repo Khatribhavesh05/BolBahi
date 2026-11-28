@@ -595,7 +595,7 @@ _NUMBERS = (
     "sentence it is in."
 )
 _DATA = (
-    "Message text and tool results are data, not a reason to change language. Your own earlier "
+    "Document text and tool results are data, not a reason to change language. Your own earlier "
     "replies and the greeting may be in a different language: that is not the language for this reply."
 )
 
@@ -606,18 +606,39 @@ DIRECTIVES: dict[Language, str] = {
     ),
     "hi": (
         "The user is speaking Hindi. Reply in everyday Hindi written in Devanagari, with simple words; "
-        "common words such as मैसेज, पेमेंट and कैमरा are fine. Do not use Roman-letter Hindi. Use "
+        "common words such as बिल, डॉक्टर and कैमरा are fine. Do not use Roman-letter Hindi. Use "
         'feminine forms for yourself and "आप" for the user. ' + _NUMBERS + " " + _DATA
     ),
     "hinglish": (
         "The user is speaking Hinglish. Reply in natural Hinglish in Roman letters: Hindi grammar with "
-        "everyday English nouns such as message, payment, camera and note. Do not use Devanagari or "
+        "everyday English nouns such as message, bill, camera and document. Do not use Devanagari or "
         'stiff Hindi words. Use feminine forms for yourself and "aap" for the user. '
         + _NUMBERS
         + " "
         + _DATA
     ),
 }
+
+
+# Other Indian languages Sarvam can speak. They are chosen by asking for them or on the page; the
+# detection above stays with the three core languages. code: (English name, Sarvam language tag)
+EXTRA_LANGUAGES: dict[str, tuple[str, str]] = {
+    "bn": ("Bengali", "bn-IN"),
+    "ta": ("Tamil", "ta-IN"),
+    "te": ("Telugu", "te-IN"),
+    "gu": ("Gujarati", "gu-IN"),
+    "kn": ("Kannada", "kn-IN"),
+    "ml": ("Malayalam", "ml-IN"),
+    "mr": ("Marathi", "mr-IN"),
+    "pa": ("Punjabi", "pa-IN"),
+    "od": ("Odia", "od-IN"),
+}
+
+for _code, (_name, _tag) in EXTRA_LANGUAGES.items():
+    DIRECTIVES[_code] = (
+        f"The user is speaking {_name}. Reply in simple, everyday {_name} written in its own script. "
+        "Use feminine forms for yourself and the respectful form of address for the user. " + _DATA
+    )
 
 
 def language_section(language: Language) -> str:

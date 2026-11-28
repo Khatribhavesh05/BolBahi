@@ -6,7 +6,7 @@ import { AccessToken, TrackSource } from 'livekit-server-sdk'
 import { keySet, originAllowed, rateLimiter } from './_guard.js'
 
 const AGENT_NAME = 'drishti-voice-agent'
-const LANGUAGES = ['hi', 'en', 'hinglish']
+const LANGUAGES = ['hinglish', 'hi', 'en', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'mr', 'pa', 'od']
 const TOKEN_TTL = '10m'
 
 // Every call spends paid speech and model minutes.

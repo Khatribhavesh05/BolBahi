@@ -1,5 +1,5 @@
 // Runs one api/ function on a plain Node request, giving it the parts of the Vercel interface it uses.
-const MAX_BODY = 1_500_000
+const MAX_BODY = 4_500_000 // a 3 MB file as base64, like Vercel's own limit
 
 export default async function handle(req, res, loadHandler) {
   res.status = (code) => ((res.statusCode = code), res)

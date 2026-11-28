@@ -4,13 +4,13 @@ import { stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import identifyNote from '../api/identify-note.js'
+import readDocument from '../api/read-document.js'
 import token from '../api/token.js'
 import handle from './handle.js'
 
 const PORT = Number(process.env.PORT) || 3000
 const DIST = fileURLToPath(new URL('../dist', import.meta.url))
-const API = { '/api/token': token, '/api/identify-note': identifyNote }
+const API = { '/api/token': token, '/api/read-document': readDocument }
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -52,5 +52,5 @@ createServer(async (req, res) => {
 }).listen(PORT, '0.0.0.0', () => {
   console.log(`DrishtiPath is running at http://localhost:${PORT}`)
   if (!process.env.LIVEKIT_API_KEY) console.log('Live voice: key not set. See .env.example.')
-  if (!process.env.ANTHROPIC_API_KEY) console.log('Banknote check: key not set.')
+  if (!process.env.ANTHROPIC_API_KEY) console.log('Reading photos: key not set.')
 })

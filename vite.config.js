@@ -10,5 +10,5 @@ const allowedHosts = ['.vercel.run']
 export default defineConfig({
   server: { allowedHosts },
   preview: { allowedHosts },
-  plugins: [react(), tailwindcss(), devApi({ '/api/token': '/api/token.js', '/api/identify-note': '/api/identify-note.js' })],
+  plugins: [react(), tailwindcss(), devApi({ '/api/token': '/api/token.js', '/api/read-document': '/api/read-document.js' })],
 })

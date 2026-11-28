@@ -1,28 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LANGUAGES } from '../languages.js'
+import { fingerprint } from './places.js'
+import { InputError, readOnServer } from './readInput.js'
 import { SessionContext } from './useSession.js'
 import { INITIAL, startCall } from './voiceSession.js'
 
 const LANGUAGE_KEY = 'drishti.language'
-const LANGUAGES = ['hinglish', 'hi', 'en']
+const known = (code) => LANGUAGES.some((l) => l.value === code)
 
 function savedLanguage() {
   try {
     const saved = localStorage.getItem(LANGUAGE_KEY)
-    return LANGUAGES.includes(saved) ? saved : 'hinglish'
+    return known(saved) ? saved : 'hinglish'
   } catch {
     return 'hinglish'
   }
 }
 
-// Holds the call above the pages, so moving between them does not drop it.
+// Holds the call and the current document above the pages, so moving between them loses neither.
 export function SessionProvider({ children }) {
   const [state, setState] = useState(INITIAL)
   const [language, setLanguageState] = useState(savedLanguage)
+  // true once a call has been started, so "off" can be told from "stopped"
+  const [started, setStarted] = useState(false)
+  const [doc, setDoc] = useState(null) // {text, docType, truncated, docId}
+  const [input, setInput] = useState({ busy: false, problem: null })
   const call = useRef(null)
+  const reading = useRef(null)
   const active = !['idle', 'error'].includes(state.status)
+  // read inside callbacks that must not change identity with every render
+  const now = useRef({})
+  now.current = { active, language, doc }
 
-  const setLanguage = useCallback((value) => {
+  const rememberLanguage = useCallback((value) => {
+    if (!known(value)) return
     setLanguageState(value)
+    now.current.language = value
     try {
       localStorage.setItem(LANGUAGE_KEY, value)
     } catch {
@@ -30,24 +43,81 @@ export function SessionProvider({ children }) {
     }
   }, [])
 
+  const setLanguage = useCallback(
+    (value) => {
+      rememberLanguage(value)
+      if (now.current.active) call.current?.control('language', { language: value })
+    },
+    [rememberLanguage],
+  )
+
   const stop = useCallback(() => {
+    reading.current?.abort()
     call.current?.stop()
   }, [])
 
-  // `wake`: started with the simulated "Hey Drishti".
+  // `wake`: started with the simulated "Hey Drishti". A loaded document goes with the call.
   const start = useCallback(
-    ({ wake = false } = {}) => {
+    ({ wake = false, document = now.current.doc, action = '' } = {}) => {
       call.current?.stop()
+      setStarted(true)
       // A stopped call must not change the state of the one that replaced it.
       let mine = null
       const onChange = (patch) => {
         if (mine && call.current !== mine) return
         setState((s) => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) }))
       }
-      mine = startCall(language, onChange, { wake })
+      mine = startCall(now.current.language, onChange, { wake, document, action, onLanguage: rememberLanguage })
       call.current = mine
     },
-    [language],
+    [rememberLanguage],
+  )
+
+  // `prepare()` gives {kind, data}. The result is shown and handed to Drishti.
+  const addDocument = useCallback(
+    async (prepare) => {
+      reading.current?.abort()
+      const mine = new AbortController()
+      reading.current = mine
+      setInput({ busy: true, problem: null })
+      try {
+        const result = await readOnServer(await prepare(), mine.signal)
+        if (mine.signal.aborted) return
+        if (result.unclear) {
+          setInput({ busy: false, problem: result.message })
+          if (now.current.active) call.current?.control('unclear')
+          return
+        }
+        const next = {
+          text: result.text,
+          docType: result.docType,
+          truncated: result.truncated,
+          docId: fingerprint(result.text),
+        }
+        setDoc(next)
+        now.current.doc = next
+        setInput({ busy: false, problem: null })
+        if (now.current.active) call.current.sendDocument(next)
+        else start({ document: next })
+      } catch (error) {
+        if (mine.signal.aborted) return
+        if (!(error instanceof InputError)) console.error('Reading failed:', error)
+        setInput({ busy: false, problem: error instanceof InputError ? error.message : 'The document could not be read.' })
+      } finally {
+        // Stop pressed while reading: nothing is shown and nothing starts.
+        if (mine.signal.aborted && reading.current === mine) setInput({ busy: false, problem: null })
+      }
+    },
+    [start],
+  )
+
+  // A button about the document. With Drishti off, it starts her and asks.
+  const control = useCallback(
+    (action) => {
+      if (now.current.active) return call.current?.control(action)
+      if (now.current.doc) start({ action: action === 'play' ? 'read' : action })
+    },
+    [start],
   )
 
   const enableAudio = useCallback(() => call.current?.enableAudio(), [])
@@ -55,8 +125,8 @@ export function SessionProvider({ children }) {
   useEffect(() => () => call.current?.stop(), [])
 
   const value = useMemo(
-    () => ({ ...state, active, language, setLanguage, start, stop, enableAudio }),
-    [state, active, language, setLanguage, start, stop, enableAudio],
+    () => ({ ...state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control }),
+    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

@@ -1,9 +1,8 @@
 // One voice call with Drishti, kept apart from React: token, room, microphone, her audio, captions.
 import { ParticipantKind, Room, RoomEvent, Track } from 'livekit-client'
-import { checkNote } from './noteCamera.js'
+import { savePlace, savedPlace } from './places.js'
 
 export const JOIN_TIMEOUT_MS = 25_000
-const PIN_TIMEOUT_MS = 60_000
 const MAX_CAPTIONS = 20
 
 export const ERRORS = {
@@ -13,16 +12,15 @@ export const ERRORS = {
   token: 'Could not start the voice session. Check your connection and try again.',
   lost: 'The connection was lost. Press Start to try again.',
   service: 'A voice service is not working right now.',
+  send: 'The document could not be sent to Drishti. Please try again.',
 }
 
-export const INITIAL = { status: 'idle', error: null, captions: [], messages: null, payment: null, pin: null, camera: null, note: null, needsAudioTap: false }
+export const INITIAL = { status: 'idle', error: null, captions: [], reader: null, scam: null, answer: null, needsAudioTap: false }
 
 // What the page shows for the state the agent reports.
 const AGENT_STATUS = { listening: 'listening', idle: 'listening', thinking: 'thinking', speaking: 'speaking' }
 
 class SessionError extends Error {}
-
-const isPayment = (data) => typeof data.payee === 'string' && Number.isInteger(data.amount)
 
 async function fetchToken(language, wake, signal) {
   const response = await fetch('/api/token', {
@@ -36,15 +34,19 @@ async function fetchToken(language, wake, signal) {
   return data
 }
 
-/** Starts a call. `onChange(patch | fn)` receives state updates. Returns {stop, enableAudio}. */
-export function startCall(language, onChange, { wake = false } = {}) {
+/**
+ * Starts a call. `onChange(patch | fn)` receives state updates; `onLanguage(code)` hears that
+ * Drishti changed language. `document` is given to her as soon as she is ready, with the `action`
+ * its button asked for. Returns {stop, enableAudio, sendDocument, control}.
+ */
+export function startCall(language, onChange, { wake = false, document: first = null, action = '', onLanguage = () => {} } = {}) {
   const room = new Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true } })
   const abort = new AbortController()
   const audio = new Set()
   let over = false
   let joinTimer = null
-  let finishPin = null // set while the PIN screen is open
-  let noteCheck = null // set while the camera check runs
+  let agent = null // Drishti's identity, once she is ready
+  let waiting = first ? { document: first, action } : null // a document to give her then
 
   const stopMicrophone = () => {
     for (const publication of room.localParticipant.trackPublications.values()) publication.track?.stop()
@@ -61,21 +63,64 @@ export function startCall(language, onChange, { wake = false } = {}) {
       element.remove()
     }
     audio.clear()
-    finishPin?.('cancelled')
-    noteCheck?.cancel()
     stopMicrophone()
     room.disconnect()
-    // Message and payment details do not stay on the screen after the call.
+    // What was said about the document does not stay on the screen after the call.
     onChange({
       status: error ? 'error' : 'idle',
       error,
-      messages: null,
-      payment: null,
-      pin: null,
-      camera: null,
-      note: null,
+      reader: null,
+      scam: null,
+      answer: null,
       needsAudioTap: false,
     })
+  }
+
+  // The words go as a data stream to Drishti only (an RPC message is too small for a document).
+  const deliver = async ({ document: doc, action: wanted }) => {
+    const place = savedPlace(doc.docId)
+    try {
+      await room.localParticipant.sendText(doc.text, {
+        topic: 'drishti.document',
+        destinationIdentities: [agent],
+        attributes: {
+          docType: doc.docType,
+          docId: doc.docId,
+          truncated: String(Boolean(doc.truncated)),
+          position: String(place.position),
+          rate: String(place.rate),
+          action: wanted || '',
+        },
+      })
+    } catch (error) {
+      console.error('Could not send the document:', error)
+      if (!over) onChange({ error: ERRORS.send })
+    }
+  }
+
+  const sendDocument = (doc, wanted = '') => {
+    if (over) return
+    onChange({ reader: null, scam: null, answer: null, error: null })
+    waiting = { document: doc, action: wanted }
+    if (!agent) return
+    deliver(waiting)
+    waiting = null
+  }
+
+  // A button on the page. Resolves false when Drishti could not be asked.
+  const control = async (name, details = {}) => {
+    if (over || !agent) return false
+    try {
+      const reply = await room.localParticipant.performRpc({
+        destinationIdentity: agent,
+        method: 'drishti.control',
+        payload: JSON.stringify({ action: name, ...details }),
+      })
+      return reply === 'ok'
+    } catch (error) {
+      console.error('Could not reach Drishti:', error)
+      return false
+    }
   }
 
   const isAgent = (participant) => participant?.kind === ParticipantKind.AGENT
@@ -86,6 +131,11 @@ export function startCall(language, onChange, { wake = false } = {}) {
     if (!status) return
     clearTimeout(joinTimer)
     onChange({ status })
+    agent = participant.identity
+    if (waiting) {
+      deliver(waiting)
+      waiting = null
+    }
   }
 
   room
@@ -145,72 +195,20 @@ export function startCall(language, onChange, { wake = false } = {}) {
   // The user said stop. Answer first: ending the call here at once would drop the reply.
   onAgentRpc('drishti.stop', () => setTimeout(() => end(), 0))
   onAgentRpc('drishti.providerNotice', (data) => setTimeout(() => end(data.message || ERRORS.service), 0))
-  onAgentRpc('drishti.showMessages', (data) => {
-    if (typeof data.contact === 'string' && Array.isArray(data.thread)) onChange({ messages: data, payment: null, note: null })
+  // Where the reading is: shown on the page and remembered on this device.
+  onAgentRpc('drishti.reader', (data) => {
+    if (typeof data.docId !== 'string' || !Number.isInteger(data.index)) return
+    savePlace(data.docId, data.index, data.rate)
+    onChange({ reader: data })
   })
-  onAgentRpc('drishti.showPayment', (data) => {
-    if (isPayment(data)) onChange({ payment: data, messages: null, note: null })
+  onAgentRpc('drishti.scam', (data) => {
+    if (['risky', 'normal', 'unknown'].includes(data.verdict)) onChange({ scam: data })
   })
-
-  // The banknote check: the camera is on only while this runs. The picture goes to our server,
-  // not into the call; the agent gets only the result.
-  room.registerRpcMethod('drishti.captureNote', async ({ callerIdentity }) => {
-    if (over || !isAgent(room.remoteParticipants.get(callerIdentity))) return 'ignored'
-    if (noteCheck) return JSON.stringify({ status: 'cancelled' })
-    onChange({ messages: null, payment: null, note: null })
-    noteCheck = checkNote((camera) => {
-      if (!over) onChange({ camera })
-    })
-    const note = await noteCheck.result
-    noteCheck = null
-    if (!over) onChange({ camera: null, note })
-    return JSON.stringify(note)
+  onAgentRpc('drishti.answer', (data) => {
+    if (typeof data.text === 'string') onChange({ answer: data.text })
   })
-
-  // The demo PIN. The microphone is released first and comes back only when the screen has closed.
-  // The answer is "submitted" or "cancelled" and nothing else.
-  room.registerRpcMethod('drishti.openPin', async ({ callerIdentity, payload }) => {
-    if (over || !isAgent(room.remoteParticipants.get(callerIdentity))) return 'ignored'
-    if (finishPin) return 'cancelled'
-    let details
-    try {
-      details = JSON.parse(payload)
-    } catch {
-      return 'cancelled'
-    }
-    if (!isPayment(details)) return 'cancelled'
-    let timer = null
-    const answer = new Promise((resolve) => {
-      finishPin = (result) => {
-        clearTimeout(timer)
-        finishPin = null
-        onChange({ pin: null })
-        resolve(result === 'submitted' ? 'submitted' : 'cancelled')
-      }
-    })
-    try {
-      for (const { track } of [...room.localParticipant.trackPublications.values()]) {
-        if (track) await room.localParticipant.unpublishTrack(track, true)
-      }
-    } catch (error) {
-      console.error('Could not turn the microphone off:', error)
-      finishPin?.('cancelled')
-    }
-    if (over) return 'cancelled'
-    if (finishPin) {
-      timer = setTimeout(() => finishPin?.('cancelled'), PIN_TIMEOUT_MS)
-      onChange({ pin: { payee: details.payee, amount: details.amount, finish: finishPin } })
-    }
-    const result = await answer
-    if (over) return 'cancelled'
-    try {
-      await room.localParticipant.setMicrophoneEnabled(true)
-      if (over) stopMicrophone()
-    } catch (error) {
-      console.error('Could not turn the microphone on again:', error)
-      setTimeout(() => end(ERRORS.mic), 0)
-    }
-    return result
+  onAgentRpc('drishti.language', (data) => {
+    if (typeof data.language === 'string') onLanguage(data.language)
   })
 
   onChange({ ...INITIAL, status: 'connecting' })
@@ -245,5 +243,7 @@ export function startCall(language, onChange, { wake = false } = {}) {
   return {
     stop: () => end(),
     enableAudio: () => room.startAudio().catch(() => {}),
+    sendDocument,
+    control,
   }
 }

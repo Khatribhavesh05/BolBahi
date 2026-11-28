@@ -1,6 +1,6 @@
 """Drishti, the DrishtiPath voice agent: speech in, a reply in the user's language, speech out.
 
-Messages, the practice payment, the banknote check
+Drishti reads and explains documents. What happens to a document, reading aloud
 and the stop command are handled in flow.py.
 """
 
@@ -37,19 +37,20 @@ from livekit.agents.voice.agent import ModelSettings
 from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import ai_coustics, anthropic, deepgram, google, sarvam, silero
 
+from audiobook import nearest_rate
+from documents import MAX_CHARS, make_document
 from flow import ConversationFlow
 from guard import guard_reply
 from idle import REMINDER_AFTER_S, IdleWatch
-from language import LANGUAGES, Language
-from lines import line
+from language import EXTRA_LANGUAGES, Language
+from languages import ALL_LANGUAGES, SPEAKERS, next_language, speech_tag
 from prompts import build_instructions
 from provider_notice import NoticeOnce
 from provider_notice import classify as classify_error
+from reader import Reader, llm_ask
 from speech import make_speak_transform, speak_transform
 from state import CallState
 from tools.agent_tools import build_tools
-from tools.messages import MessageStore
-from tools.payees import PayeeList
 from tools.stop import is_stop
 from ui import UiBridge
 
@@ -233,7 +234,7 @@ def parse_job_metadata(raw: str | None) -> tuple[str, Language]:
         logger.warning("job metadata is not an object; ignoring it")
         data = {}
     language = data.get("language")
-    if language not in LANGUAGES:
+    if language not in ALL_LANGUAGES:
         language = DEFAULT_LANGUAGE
     return _CONTROL.sub("", str(data.get("sessionId", "")))[:64], language
 
@@ -300,7 +301,7 @@ def _env_int(name: str) -> int | None:
     except ValueError:
         return None
 
-def build_stt():
+def build_stt(language: Language = DEFAULT_LANGUAGE):
     """Sarvam by default; STT_PROVIDER=deepgram is the Hinglish fallback.
 
     A plain "Hi." or "Hello." at the very start of a call is sometimes not transcribed at all
@@ -315,13 +316,36 @@ def build_stt():
     if os.environ.get("STT_PROVIDER", "sarvam") == "deepgram":
         return deepgram.STT(model="nova-3", language="multi")
     return sarvam.STT(
-        language=os.environ.get("STT_LANGUAGE", "hi-IN"),
+        language=stt_tag(language),
         model="saaras:v4",
         mode="codemix",
         high_vad_sensitivity=os.environ.get("STT_HIGH_VAD_SENSITIVITY", "true") == "true",
         first_turn_min_speech_frames=_env_int("STT_FIRST_TURN_MIN_SPEECH_FRAMES"),
         min_speech_frames=_env_int("STT_MIN_SPEECH_FRAMES"),
     )
+
+def stt_tag(language: Language) -> str:
+    """Speech-to-text listens in the extra language chosen, else in Hindi mixed with English."""
+    if language in EXTRA_LANGUAGES:
+        return speech_tag(language)
+    return os.environ.get("STT_LANGUAGE", "hi-IN")
+
+
+def set_voice(stt, tts, language: Language) -> None:
+    """Point the voice, and speech-to-text, at a language."""
+    default = os.environ.get("TTS_SPEAKER", "ishita_enhi_companion")
+    try:
+        tts.update_options(
+            target_language_code=speech_tag(language),
+            speaker=SPEAKERS.get(language, default),
+        )
+        if hasattr(stt, "_streams"):  # Sarvam: the open stream reconnects in the new language
+            stt._opts.language = stt_tag(language)
+            for stream in list(stt._streams):
+                stream.update_options(language=stt_tag(language), model="saaras:v4", mode="codemix")
+    except Exception:
+        logger.warning("could not switch the voice to %s", language, exc_info=True)
+
 
 def _env_float(name: str, default: float) -> float:
     try:
@@ -439,16 +463,6 @@ def build_turn_handling() -> TurnHandlingOptions:
 TTS_TEXT_TRANSFORMS = ["filter_markdown", "filter_emoji", speak_transform]
 
 
-# A dictated reply has pauses in it: wait longer before taking it as finished.
-DICTATION_ENDPOINTING = {"min_delay": 1.5, "max_delay": 4.0}
-
-
-# How long the page may take to answer the PIN request (its own screen closes after 60 s).
-PIN_RPC_TIMEOUT_S = 65.0
-# Long enough to answer the camera permission question, take the picture and check it.
-CAMERA_RPC_TIMEOUT_S = 30.0
-
-
 def parse_wake(raw: str | None) -> bool:
     """True when the page started the call with the simulated "Hey Drishti"."""
     try:
@@ -500,7 +514,7 @@ class DrishtiAssistant(Agent):
             raise StopResponse()
         self._flow.handle_turn(text)  # the model's turn: the talk has moved on
         state.last_user_text = text
-        language = state.tally.reply_language(text, state.language, state.stt_language)
+        language = next_language(text, state.language, state.tally, state.stt_language)
         if language == state.language:
             return
         # Agent.update_instructions() only takes a plain string, which would put the changing
@@ -515,6 +529,15 @@ class DrishtiAssistant(Agent):
         update_instructions(turn_ctx, instructions=instructions, add_if_missing=True)
         # Only after it worked, so a failure is retried on the next turn, not skipped.
         state.language = language
+        self._flow.language_changed(language)
+
+    async def use_language(self, language: Language) -> None:
+        """The user chose a language (by tool or on the page): change the instructions too."""
+        instructions = build_instructions(language)
+        self._instructions = instructions
+        context = self.chat_ctx.copy()
+        update_instructions(context, instructions=instructions, add_if_missing=True)
+        await self.update_chat_ctx(context)
 
 
 class UsageLog:
@@ -618,12 +641,15 @@ async def entrypoint(ctx: JobContext):
     await asyncio.sleep(0)
     state = CallState(language=language)
     tts = build_tts()
+    stt = build_stt(state.language)
+    llm = build_llm()
+    set_voice(stt, tts, state.language)
     with contextlib.suppress(Exception):  # a failed warm-up only costs the saving
         tts.prewarm()
 
     session = AgentSession(
-        stt=build_stt(),
-        llm=build_llm(),
+        stt=stt,
+        llm=llm,
         tts=tts,
         # Loaded once per worker process in prewarm(); loaded here if that did not run.
         vad=ctx.proc.userdata.get("vad") or build_vad(),
@@ -656,34 +682,104 @@ async def entrypoint(ctx: JobContext):
         session.interrupt(force=True)
         stopping.append(asyncio.create_task(_tell_page_and_close()))
 
-    def _set_dictating(dictating: bool) -> None:
-        normal = build_turn_handling()["endpointing"]
-        session.update_options(endpointing_opts=DICTATION_ENDPOINTING if dictating else normal)
+    base_pace = steady_pace(_env_float("TTS_PACE", 1.0))
 
-    def _set_mic(on: bool) -> None:
-        # Off while a PIN is typed: the page stops its microphone too, and this holds even if it
-        # did not.
-        session.input.set_audio_enabled(on)
+    def _set_pace(rate: float | None) -> None:
+        # the reading speed (0.75 to 1.5), or the normal pace again
+        with contextlib.suppress(Exception):
+            tts.update_options(pace=rate if rate is not None else base_pace)
 
-    async def _open_pin(details: dict) -> str | None:
-        return await ui.ask("drishti.openPin", details, PIN_RPC_TIMEOUT_S)
+    def _say(text, record: bool = True):
+        return session.say(text, add_to_chat_ctx=record)
 
-    async def _capture_note() -> str | None:
-        return await ui.ask("drishti.captureNote", {}, CAMERA_RPC_TIMEOUT_S)
+    background: set[asyncio.Task] = set()
+
+    def _spawn(coro) -> None:
+        task = asyncio.get_running_loop().create_task(coro)
+        background.add(task)
+        task.add_done_callback(background.discard)
+
+    def _change_language(code: str) -> None:
+        state.language = code
+        set_voice(stt, tts, code)
+        _spawn(assistant.use_language(code))
 
     flow = ConversationFlow(
-        MessageStore.load(),
-        payees=PayeeList.load(),
-        set_mic=_set_mic,
-        open_pin=_open_pin,
-        capture_note=_capture_note,
-        say=session.say,
+        Reader(llm_ask(llm)),
+        say=_say,
         language=lambda: state.language,
         push=ui.send,
         end=_end_call,
-        set_dictating=_set_dictating,
+        change_language=_change_language,
+        set_pace=_set_pace,
         resume_idle=session.reset_away_timer,
     )
+
+    def _heard_language(code: str) -> None:  # the user's own words changed the reply language
+        set_voice(stt, tts, code)
+        ui.send("drishti.language", {"language": code})
+
+    flow.language_changed = _heard_language
+    assistant = DrishtiAssistant(state, flow, build_tools(flow, lambda: state.last_user_text))
+    idle: IdleWatch | None = None
+    ready = asyncio.Event()
+
+    # ---- what the page sends: a document, and its buttons ------------------------------------
+
+    async def _load_document(reader: rtc.TextStreamReader) -> None:
+        parts: list[str] = []
+        size = 0
+        async for piece in reader:
+            if size <= MAX_CHARS:  # the rest is read off and dropped
+                parts.append(piece)
+                size += len(piece)
+        sent = reader.info.attributes or {}
+        document = make_document(
+            "".join(parts), sent.get("docType"), sent.get("docId"), sent.get("truncated") == "true"
+        )
+        if document is None:
+            return
+        await ready.wait()
+        if idle is not None:
+            idle.cancel()
+        position = sent.get("position", "")
+        if flow.document is not None:  # a first document waits for the greeting to finish
+            session.interrupt(force=True)
+        flow.load(
+            document,
+            position=int(position) if position.isdigit() else 0,
+            rate=nearest_rate(sent.get("rate")),
+            action=sent.get("action", ""),
+        )
+
+    def _on_document(reader: rtc.TextStreamReader, sender: str) -> None:
+        if sender == user_identity:  # nobody else can give Drishti a document
+            _spawn(_load_document(reader))
+
+    async def _on_control(data: rtc.RpcInvocationData) -> str:
+        if data.caller_identity != user_identity:
+            return "ignored"
+        await ready.wait()
+        try:
+            request = json.loads(data.payload or "{}")
+            action = request.get("action")
+        except (json.JSONDecodeError, AttributeError):
+            return "ignored"
+        if idle is not None:
+            idle.cancel()
+        if action == "language":
+            code = request.get("language")
+            if code not in ALL_LANGUAGES:
+                return "ignored"
+            session.interrupt(force=True)
+            flow.set_language(code)
+            return "ok"
+        if action in ("explain", "read", "scam", "unclear"):
+            session.interrupt(force=True)
+        return "ok" if flow.control(action) else "ignored"
+
+    ctx.room.register_text_stream_handler("drishti.document", _on_document)
+    ctx.room.local_participant.register_rpc_method("drishti.control", _on_control)
 
     async def _close_flow() -> None:
         flow.close()
@@ -696,7 +792,7 @@ async def entrypoint(ctx: JobContext):
             return
         state.stt_language = str(ev.language) if ev.language else None
         # A short "ruko" over Drishti's voice may not be taken as a turn of its own: act at once.
-        if session.agent_state == "speaking" and not flow.dictating and is_stop(ev.transcript):
+        if session.agent_state == "speaking" and is_stop(ev.transcript):
             flow.stop()
 
     usage = UsageLog()
@@ -732,13 +828,15 @@ async def entrypoint(ctx: JobContext):
         ui.provider_notice(notice)
 
     async def _say_and_wait(text: str) -> None:
+        if state.language in EXTRA_LANGUAGES:
+            text = await flow.reader.translate(text, state.language) or text
         await session.say(text).wait_for_playout()
 
     # Quiet user: a reminder after a few seconds, then hang up if nothing comes (see idle.py).
     idle = IdleWatch(
         _say_and_wait,
         lambda: ctx.shutdown(reason="idle timeout"),
-        language=lambda: state.language,
+        language=lambda: "en" if state.language in EXTRA_LANGUAGES else state.language,
     )
 
     async def _stop_idle() -> None:
@@ -756,9 +854,9 @@ async def entrypoint(ctx: JobContext):
     start_max_call_timer(ctx, max_call_seconds(os.getenv("MAX_CALL_S")))
 
     await session.start(
-        agent=DrishtiAssistant(state, flow, build_tools(flow, lambda: state.last_user_text)),
+        agent=assistant,
         room=ctx.room,
-        # Nothing of the call is recorded: it can hold private messages (SYSTEM_DESIGN.md section 11)
+        # Nothing of the call is recorded: it can hold private documents (SYSTEM_DESIGN.md)
         record=False,
         room_options=room_io.RoomOptions(
             participant_identity=user_identity,
@@ -774,7 +872,8 @@ async def entrypoint(ctx: JobContext):
     timings.mark("ready")
     log_join_time(timings, os.getenv("JOIN_TARGET_S"))
     opening = "wake" if parse_wake(ctx.job.metadata) else "greeting"
-    session.say(line(opening, state.language))
+    flow.speak(opening)
+    ready.set()  # a document or button press that arrived early is dealt with after the greeting
 
 
 if __name__ == "__main__":

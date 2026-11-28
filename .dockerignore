@@ -1,8 +1,8 @@
 node_modules
+tests
 dist
 agent
 docs
-tests
 scripts
 .git
 .vercel

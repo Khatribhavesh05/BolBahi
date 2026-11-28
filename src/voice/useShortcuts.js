@@ -7,23 +7,26 @@ const TAKES_SPACE = 'button, a, input, select, textarea, summary, [contenteditab
 
 // Space starts or stops Drishti. Escape always stops.
 export default function useShortcuts() {
-  const { active, start, stop } = useSession()
+  const { active, start, stop, input } = useSession()
   const navigate = useNavigate()
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       if (event.key === 'Escape') {
-        if (active) stop()
+        if (active || input.busy) stop()
         return
       }
-      if (event.code !== 'Space' || event.target.closest?.(TAKES_SPACE)) return
+      if (event.code !== 'Space') return
+      // The talk button does nothing during a call, so Space on it still stops.
+      const idleTalk = event.target.closest?.('[data-talk][aria-disabled="true"]')
+      if (!idleTalk && event.target.closest?.(TAKES_SPACE)) return
       event.preventDefault()
       if (active) return stop()
       start()
-      navigate('/assistant')
+      navigate('/')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [active, start, stop, navigate])
+  }, [active, input.busy, start, stop, navigate])
 }

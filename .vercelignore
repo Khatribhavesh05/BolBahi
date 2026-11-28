@@ -1,7 +1,7 @@
 # Only the website and its api/ functions go to Vercel.
+tests
 agent
 docs
-tests
 scripts
 SCOPE.md
 .env*
