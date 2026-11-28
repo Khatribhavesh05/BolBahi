@@ -313,3 +313,14 @@ async def test_camera_lines_are_not_repeated_by_dobara_sunao():
     call.flow.handle_turn("dobara sunao")
     await call.settle()
     assert await call.last() == "Aakhri taarikh 15 May hai."
+
+
+async def test_madad_chahiye_opens_the_emergency_numbers_and_the_call_goes_on():
+    call = Call()
+    call.load()
+    await call.settle()
+    assert call.flow.handle_turn("madad chahiye") is True
+    await call.settle()
+    assert call.pushes("drishti.emergency") == [{}]
+    assert await call.last() == line("emergency_open", "hinglish")
+    assert not call.ended

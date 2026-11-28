@@ -15,12 +15,19 @@ YES = "yes"
 NO = "no"
 REPEAT = "repeat"
 CAMERA = "camera"
+EMERGENCY = "emergency"
 
 # "photo lo": open the camera on the page, or take the picture if it is already open.
 CAMERA_WORDS = phrases(
     "photo lo", "photo lijiye", "photo lijie", "photo le lo", "photo le lijiye", "camera kholo",
     "camera kholiye", "camera chalu karo", "photo kheecho", "photo khicho",
     "फ़ोटो लो", "फोटो लो", "फ़ोटो लीजिए", "फोटो लीजिए", "कैमरा खोलो", "कैमरा खोलिए",
+)
+
+# "madad chahiye": open the emergency numbers on the page. The call goes on.
+EMERGENCY_WORDS = phrases(
+    "madad chahiye", "madad karo", "madad", "emergency", "sos", "help me", "help",
+    "मदद चाहिए", "मदद करो", "मदद", "इमरजेंसी", "आपातकाल",
 )
 
 # "wahi dobara sunao": say the last thing again. Only as the whole utterance.
@@ -53,4 +60,6 @@ def match(text: str, *, offering: bool, just_resolved: bool, reading: bool) -> s
         return REPEAT
     if utterance(text) in CAMERA_WORDS:
         return CAMERA
+    if utterance(text) in EMERGENCY_WORDS:
+        return EMERGENCY
     return None

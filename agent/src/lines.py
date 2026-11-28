@@ -94,6 +94,11 @@ LINES: dict[str, dict[Language, str]] = {
     },
     "ask_doctor": {"en": "Please confirm with a doctor.", "hi": "डॉक्टर से कन्फर्म करें।", "hinglish": "Doctor se confirm karein."},
     # ---- yes or no ------------------------------------------------------------------------------
+    "emergency_open": {
+        "en": "The emergency numbers are on the screen. Press the number you want.",
+        "hi": "आपातकाल के नंबर स्क्रीन पर हैं। जो नंबर चाहिए उस पर दबाइए।",
+        "hinglish": "Madad ke numbers screen par hain. Jo number chahiye us par dabaiye.",
+    },
     "camera_open": {
         "en": "The camera is on. Hold the paper in front of it, then say photo lo or press the button.",
         "hi": "कैमरा चालू है। कागज़ को कैमरे के सामने रखिए, फिर फ़ोटो लो बोलिए या बटन दबाइए।",

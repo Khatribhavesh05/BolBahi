@@ -13,7 +13,7 @@ from typing import Any
 
 from audiobook import Audiobook
 from closing import closing_for
-from commands import CAMERA, NO, REPEAT, STOP, YES, match
+from commands import CAMERA, EMERGENCY, NO, REPEAT, STOP, YES, match
 from documents import Document, chunk, safe_to_say, scam_flags, warn_unasked
 from language import EXTRA_LANGUAGES, Language
 from languages import find_language, needs_translation, source_language
@@ -296,6 +296,9 @@ class ConversationFlow:
         if intent == CAMERA:
             self.take_photo()
             return True
+        if intent == EMERGENCY:
+            self.open_emergency()
+            return True
         if self._offer and intent in (YES, NO):
             self._offer_off()
             self._just_resolved = True
@@ -341,6 +344,13 @@ class ConversationFlow:
             self._push("drishti.answer", {"text": text})
             self._last = ("text", text)
             self._say(text, False)
+
+    def open_emergency(self) -> None:
+        """"Madad chahiye": the page opens the emergency numbers. The call itself is not ended."""
+        if self.stopped:
+            return
+        self._push("drishti.emergency", {})
+        self.speak("emergency_open")
 
     def take_photo(self) -> None:
         """"Photo lo": the page opens its camera; a second time it takes the picture. Those lines

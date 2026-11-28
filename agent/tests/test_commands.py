@@ -65,3 +65,12 @@ def test_photo_words(text):
 
 def test_photo_works_while_a_question_waits():
     assert m("photo lo", offering=True) == "camera"
+
+
+@pytest.mark.parametrize("text", ["madad chahiye", "Madad", "SOS", "मदद चाहिए"])
+def test_emergency_words(text):
+    assert m(text) == "emergency"
+
+
+def test_emergency_words_inside_a_sentence_are_not_a_command():
+    assert m("mujhe madad chahiye tha kal") is None
