@@ -35,8 +35,9 @@ const FAQ = [
   { q: 'The photo was not clear. What now?', a: 'Lay the paper flat in good light, hold the phone about two hands above it, and take the photo again.' },
   { q: 'Can she tell me a message is safe?', a: 'No. She says “looks risky” or “looks normal” with one reason, and can be wrong. Always confirm by calling the official number.' },
   { q: 'What does she read from a medicine?', a: 'Only the printed name, expiry and dosage. She gives no advice. Please confirm with a doctor.' },
-  { q: 'Will it remember my place?', a: 'This device remembers the sentence and speed for a document. Give the same document again to carry on. The words themselves are not saved.' },
-  { q: 'What is sent online?', a: 'Your speech, your photo, file or text, and what Drishti reads aloud go to online services. This app does not save them.' },
+  { q: 'Will it remember my place?', a: 'This device remembers the sentence and speed for a document. Give the same document again to carry on.' },
+  { q: 'Where are saved documents kept?', a: 'Only in this browser on this phone. Saving does not upload anything. Use Remove to delete a saved copy.' },
+  { q: 'What is sent online?', a: 'Your speech, your photo, file or text, and what Drishti reads aloud go to online services. This app does not keep them on its servers.' },
   { q: 'Stop did not work by voice. What now?', a: 'Say the stop word alone. “Band karo” and “stop” are heard better than a short “ruko”. The STOP button and the Escape key always work.' },
 ]
 

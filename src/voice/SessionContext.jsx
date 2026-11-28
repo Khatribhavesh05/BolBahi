@@ -91,6 +91,28 @@ export function SessionProvider({ children }) {
     [rememberLanguage, photoByVoice],
   )
 
+  // A document, read or saved: shown, and handed to Drishti.
+  const present = useCallback(
+    (result) => {
+      const next = { text: result.text, docType: result.docType, truncated: Boolean(result.truncated), docId: fingerprint(result.text) }
+      setDoc(next)
+      now.current.doc = next
+      if (now.current.active) call.current.sendDocument(next)
+      else start({ document: next })
+    },
+    [start],
+  )
+
+  // A saved document, opened again: the same as one just read, without reading it again.
+  const openSaved = useCallback(
+    (record) => {
+      reading.current?.abort()
+      setInput({ busy: false, problem: null })
+      present(record)
+    },
+    [present],
+  )
+
   // `prepare()` gives {kind, data}. The result is shown and handed to Drishti.
   const addDocument = useCallback(
     async (prepare) => {
@@ -106,17 +128,8 @@ export function SessionProvider({ children }) {
           if (now.current.active) call.current?.control('unclear')
           return
         }
-        const next = {
-          text: result.text,
-          docType: result.docType,
-          truncated: result.truncated,
-          docId: fingerprint(result.text),
-        }
-        setDoc(next)
-        now.current.doc = next
         setInput({ busy: false, problem: null })
-        if (now.current.active) call.current.sendDocument(next)
-        else start({ document: next })
+        present(result)
       } catch (error) {
         if (mine.signal.aborted) return
         if (!(error instanceof InputError)) console.error('Reading failed:', error)
@@ -126,7 +139,7 @@ export function SessionProvider({ children }) {
         if (mine.signal.aborted && reading.current === mine) setInput({ busy: false, problem: null })
       }
     },
-    [start],
+    [start, present],
   )
 
   // A button about the document. With Drishti off, it starts her and asks.
@@ -160,13 +173,14 @@ export function SessionProvider({ children }) {
       stop,
       enableAudio,
       addDocument,
+      openSaved,
       control,
       cameraOpen,
       cameraSnap,
       openCamera,
       closeCamera,
     }),
-    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, control, cameraOpen, cameraSnap, openCamera, closeCamera],
+    [state, active, started, language, doc, input, setLanguage, start, stop, enableAudio, addDocument, openSaved, control, cameraOpen, cameraSnap, openCamera, closeCamera],
   )
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }

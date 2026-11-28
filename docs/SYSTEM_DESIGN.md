@@ -74,6 +74,6 @@ The model understands the request and writes the explanation. Code decides what 
 
 ## 6. Privacy
 
-- Words of a document are never stored or logged.
+- Words of a document are not stored or logged, unless the user presses Save. Saved documents are kept in the browser's IndexedDB (`src/voice/store.js`), are never sent by this app, and can be removed one at a time.
 - Reading positions and speed are saved in the browser only, keyed by a fingerprint of the text.
 - The website sends the browser only the microphone permission in the call token.

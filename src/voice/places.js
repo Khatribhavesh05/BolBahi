@@ -1,5 +1,6 @@
 // Where each document was left and how fast it was read, kept on this device only. The words of a
-// document are never stored; it is known by a short fingerprint of them.
+// document are not stored here; it is known by a short fingerprint of them. Saved documents are kept
+// separately, in store.js, only when the user presses Save.
 const KEY = 'drishti.places'
 const KEPT = 30
 

@@ -22,7 +22,7 @@ Nothing is paid or sent, no phone app is controlled, and no OTP, PIN, password o
 ## Privacy
 
 - Photos, PDFs and voice go to the AI and speech providers only to be processed.
-- The words of a document are not stored or logged. Reading positions are kept on the device, identified by a short fingerprint of the text.
+- The words of a document are not stored or logged, unless you press Save. A saved document stays only in this phone's browser, and you can remove it at any time from the Saved page. Reading positions are kept on the device, identified by a short fingerprint of the text.
 
 ## Run it locally
 

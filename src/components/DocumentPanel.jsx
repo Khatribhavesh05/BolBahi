@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { useText } from '../i18n.js'
 import { langOf } from '../languages.js'
 import { savedPlace } from '../voice/places.js'
+import { deleteDocument, isSaved, saveDocument } from '../voice/store.js'
 import { useSession } from '../voice/useSession.js'
 import Icon from './Icon.jsx'
 import { CARD, H2, PRIMARY, SECONDARY } from './styles.js'
@@ -89,6 +91,7 @@ export default function DocumentPanel() {
             <button type="button" onClick={() => control('scam')} className={SECONDARY}>
               {t.scam}
             </button>
+            <SaveButton doc={doc} />
           </div>
           {scam && <Verdict scam={scam} />}
           {answer && (
@@ -107,6 +110,44 @@ export default function DocumentPanel() {
           </details>
         </section>
       )}
+    </>
+  )
+}
+
+// Keep this document on this phone, or remove the saved copy. Nothing is saved unless pressed.
+function SaveButton({ doc }) {
+  const t = useText().saved
+  const [saved, setSaved] = useState(null) // null while the browser is asked
+  const [problem, setProblem] = useState(null)
+  useEffect(() => {
+    let current = true
+    setSaved(null)
+    isSaved(doc.docId)
+      .then((value) => current && setSaved(value))
+      .catch(() => current && setSaved(false))
+    return () => {
+      current = false
+    }
+  }, [doc.docId])
+
+  const toggle = async () => {
+    setProblem(null)
+    try {
+      if (saved) await deleteDocument(doc.docId)
+      else await saveDocument(doc)
+      setSaved(!saved)
+    } catch {
+      setProblem(t.failed)
+    }
+  }
+  return (
+    <>
+      <button type="button" onClick={toggle} disabled={saved === null} className={SECONDARY}>
+        {saved ? t.remove : t.save}
+      </button>
+      <p role="status" className="font-bold empty:hidden">
+        {problem || (saved === true && !problem ? t.saved : '')}
+      </p>
     </>
   )
 }

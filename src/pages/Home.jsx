@@ -37,6 +37,13 @@ export default function Home() {
           </span>
           <span className="text-caption">{t.home.readHint}</span>
         </Link>
+        <Link to="/saved" className={`${CARD} flex min-h-32 flex-col items-start gap-2 no-underline`}>
+          <span className="flex items-center gap-3 text-title font-extrabold">
+            <Icon name="file" className="size-9" />
+            {t.home.savedTile}
+          </span>
+          <span className="text-caption">{t.home.savedHint}</span>
+        </Link>
         <Link to="/help" className={`${CARD} flex min-h-32 flex-col items-start gap-2 no-underline`}>
           <span className="flex items-center gap-3 text-title font-extrabold">
             <Icon name="help" className="size-9" />
