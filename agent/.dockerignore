@@ -1,79 +1,54 @@
-# Project tests
-test/
+# Virtual environment
+.venv/
+.venv
+venv/
+
+# Tests and evaluation scripts
 tests/
+test/
+scripts/
 eval/
 evals/
 
-# Python bytecode and artifacts
+# Bytecode and build caches
 __pycache__/
+*/__pycache__/
+*/*/__pycache__/
 *.py[cod]
 *.pyo
 *.pyd
 *.egg-info/
+src/*.egg-info/
 dist/
 build/
-
-# Virtual environments
-.venv/
-venv/
-
-# Caches and test output
-.cache/
 .pytest_cache/
 .ruff_cache/
+.cache/
 coverage/
+
+# Environment files and secrets (LiveKit injects them at runtime)
+.env
+.env.*
+.env.local
+secrets.env
 
 # Logs and temp files
 *.log
+*.tmp
 *.gz
 *.tgz
-.tmp
-.cache
-
-# Environment variables
-.env
-.env.*
 
 # VCS, editor, OS
-.git
+.git/
 .gitignore
 .gitattributes
-.github/
+.DS_Store
+**/.DS_Store
 .idea/
 .vscode/
-.DS_Store
 
-# Project docs and misc
-README.md
-CONTRIBUTING.md
-LICENSE
+# Documentation
+*.md
+docs/
 
-# Coding agent files
-.claude/
-.codex/
-.cursor/
-.windsurf/
-.gemini/
-.cline/
-.clinerules
-.clinerules/
-.aider*
-.cursorrules
-.cursorignore
-.cursorindexingignore
-.clineignore
-.codeiumignore
-.geminiignore
-.windsurfrules
-CLAUDE.md
-AGENTS.md
-GEMINI.md
-.github/copilot-instructions.md
-.github/personal-instructions.md
-.github/instructions/
-
-# venv may be a symlink to the Linux filesystem
-.venv
-
-voice-samples/
-.env*
+# Note: livekit.toml is intentionally NOT excluded

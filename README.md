@@ -113,6 +113,64 @@ docker compose --profile voice up --build
 
 ---
 
+## ☁️ Deploying the Voice Agent to LiveKit Cloud (Production)
+
+BolBahi runs 24/7 on LiveKit Cloud so that the hosted frontend (e.g. Vercel) works without running an agent on your local machine.
+
+### Architecture & Secret Separation
+- **Vercel / Frontend**: Only requires `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` to mint short-lived participant tokens via `/api/token`.
+- **LiveKit Cloud Agent**: Holds the AI credentials (`GOOGLE_API_KEY`, `SARVAM_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, `MAX_CALL_S`). These keys live strictly inside the LiveKit Cloud container and are never exposed to the browser or Vercel.
+
+> [!IMPORTANT]
+> **Avoid Worker Conflicts**: When the LiveKit Cloud agent is running, stop any local dev worker (`uv run python src/agent.py dev`) so both workers do not compete for the same room dispatches under the `bolbahi-voice-agent` name.
+
+### 1. Initial Setup
+Install the LiveKit CLI and authenticate:
+```bash
+brew install livekit-cli
+lk cloud auth
+lk project set-default "bolbahi"
+```
+
+Prepare `agent/secrets.env` (kept in `.gitignore`):
+```bash
+GOOGLE_API_KEY=AIzasy...
+SARVAM_API_KEY=...
+LLM_PROVIDER=google
+LLM_MODEL=gemini-3.8-flash
+MAX_CALL_S=28800
+```
+
+Deploy the agent to the `ap-south` (India) region:
+```bash
+cd agent
+lk agent deploy --secrets-file secrets.env -y
+```
+
+### 2. Updating & Redeploying
+To deploy code updates after modifying the agent:
+```bash
+cd agent
+lk agent deploy -y
+```
+
+### 3. Rotating Secrets
+To update or rotate keys without rebuilding the container:
+```bash
+cd agent
+lk agent update-secrets --secrets-file secrets.env --overwrite
+```
+
+### 4. Monitoring & Logs
+View live agent worker logs and check registration:
+```bash
+cd agent
+lk agent status
+lk agent logs --tail 50
+```
+
+---
+
 ## ⚙️ Environment Variables Reference
 
 | Variable | Required for Live Voice | Description | Default / Example |
