@@ -49,7 +49,7 @@ def test_a_short_stop_can_interrupt_and_noise_is_left_to_the_vad_and_the_adaptiv
 def test_turns_still_end_on_the_speech_to_text_signal():
     t = agent.build_turn_handling()
     assert t["turn_detection"] == "stt"
-    assert t["endpointing"]["min_delay"] == 0.4 and t["endpointing"]["max_delay"] == 3.0
+    assert t["endpointing"]["min_delay"] == 0.9 and t["endpointing"]["max_delay"] == 3.0
     assert t["preemptive_generation"] == {"enabled": True}
 
 
@@ -161,7 +161,60 @@ def test_spoken_text_is_rewritten_for_the_voice_after_markdown_is_stripped():
     assert names[2] is speak_transform
 
 
-# ---- the LLM must accept the tools (found in a live run: HTTP 400 on the first turn) -----------
+def test_google_gemini_is_the_default_llm(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    llm = agent.build_llm()
+    assert llm.model == "gemini-3.8-flash"
+    assert llm._opts.thinking_config == {"thinking_level": "low"}
+
+
+def test_google_gemini_works_with_gemini_api_key(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    llm = agent.build_llm()
+    assert llm.model == "gemini-3.8-flash"
+
+
+def test_google_gemini_thinking_budget_for_gemini_2_5(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "gemini-2.5-flash")
+    monkeypatch.delenv("LLM_THINKING_BUDGET", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    llm = agent.build_llm()
+    assert llm._opts.thinking_config == {"thinking_budget": 0}
+
+
+def test_google_gemini_thinking_budget_from_env_for_gemini_2_5(monkeypatch):
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "gemini-2.5-flash")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    monkeypatch.setenv("LLM_THINKING_BUDGET", "50")
+    llm = agent.build_llm()
+    assert llm._opts.thinking_config == {"thinking_budget": 50}
+
+
+def test_check_llm_startup_detects_404(monkeypatch, caplog):
+    monkeypatch.setenv("LLM_PROVIDER", "google")
+    monkeypatch.setenv("LLM_MODEL", "gemini-invalid-model")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            self.models = self
+
+        def generate_content(self, *args, **kwargs):
+            raise Exception("404 NOT_FOUND: models/gemini-invalid-model is not found")
+
+    with caplog.at_level("ERROR", logger="agent"):
+        agent.check_llm_startup(client_factory=FakeClient)
+
+    assert "CRITICAL LLM ERROR" in caplog.text
+    assert "gemini-invalid-model" in caplog.text
+    assert "gemini-3.8-flash" in caplog.text
 
 
 def _anthropic_llm(monkeypatch, **env):

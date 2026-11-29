@@ -6,7 +6,12 @@ import unicodedata
 # Devanagari vowel signs are not "word characters" to `re`, so the block is listed. The danda
 # (। ॥) sits inside it and is punctuation.
 _PUNCTUATION = re.compile(r"[^\w\sऀ-ॿ]|[।॥_]")
-_NAMES = {"drishti", "दृष्टि", "दृष्टी"}
+_NAMES = {
+    "drishti", "दृष्टि", "दृष्टी",
+    "munim", "munimji", "मुनीम", "मुनीमजी",
+    "ji", "जी",
+    "hey", "arrey", "arre", "हे", "अरे",
+}
 
 
 def normalise(text: str) -> str:
@@ -16,7 +21,7 @@ def normalise(text: str) -> str:
 
 
 def utterance(text: str) -> str:
-    """The whole utterance, ready to be matched: also without "Drishti" at either end, and with a
+    """The whole utterance, ready to be matched: also without assistant names at either end, and with a
     repeated word said once ("haan haan")."""
     words = normalise(text).split()
     while len(words) > 1 and words[0] in _NAMES:

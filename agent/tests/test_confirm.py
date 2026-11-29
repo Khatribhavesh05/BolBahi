@@ -8,7 +8,7 @@ from tools.confirm import classify_answer
 @pytest.mark.parametrize(
     "text",
     ["Haan.", "haan haan", "Ji haan", "हाँ", "हां।", "जी हाँ", "Yes.", "yes please", "यस",
-     "haan bhej do", "Bhej do", "भेज दो", "send it", "Yes, send it.", "Haan Drishti"],
+     "haan bhej do", "Bhej do", "भेज दो", "send it", "Yes, send it.", "Haan Munim ji", "Haan Drishti"],
 )
 def test_explicit_yes(text):
     assert classify_answer(text) == "yes"

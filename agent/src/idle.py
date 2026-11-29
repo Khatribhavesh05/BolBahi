@@ -1,7 +1,7 @@
 """A quiet call: a short reminder first, then hang up if nothing comes.
 
 LiveKit marks the user "away" after `REMINDER_AFTER_S` of silence (while neither side is talking).
-On that, Drishti says a fixed line (no model call, so no tokens), waits `HANGUP_AFTER_S` after the
+On that, Munim ji says a fixed line (no model call, so no tokens), waits `HANGUP_AFTER_S` after the
 line has finished, and if the user is still away, says goodbye and ends the call. Any speech that
 brings the user back cancels the countdown, and the next silence starts it again.
 """

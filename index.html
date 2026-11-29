@@ -2,38 +2,35 @@
 <html lang="hi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="DrishtiPath: reads and explains documents aloud for blind and elderly people in India." />
-    <meta name="theme-color" content="#1d2158" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="BolBahi: voice-first billing and khata app for kirana store owners in India, with AI voice assistant Munim ji." />
+    <meta name="theme-color" content="#F2B01E" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap"
-    />
-    <title>DrishtiPath: Padhe, Samjhaye, Sunaye | Voice assistant for blind and elderly</title>
+    <title>BolBahi: Kirana Voice Billing & Khata | Munim ji</title>
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="DrishtiPath" />
-    <meta property="og:title" content="DrishtiPath: Padhe, Samjhaye, Sunaye" />
-    <meta property="og:description" content="Aapki aankhein, aapki awaaz, aapka saathi. A voice assistant that reads and explains documents for blind and elderly people in India." />
+    <meta property="og:site_name" content="BolBahi" />
+    <meta property="og:title" content="BolBahi: Kirana Voice Billing & Khata" />
+    <meta property="og:description" content="Voice-first billing and bahi-khata app for kirana store owners in India, with AI voice assistant Munim ji." />
     <meta property="og:locale" content="hi_IN" />
-    <meta property="og:image" content="https://drishtipath-bhavesh-khatris-projects.vercel.app/icons/icon-512.png" />
-    <meta property="og:image:width" content="512" />
-    <meta property="og:image:height" content="512" />
+    <meta property="og:image" content="/icons/icon-512.png" />
     <meta name="twitter:card" content="summary" />
   </head>
-  <body>
+  <body class="bg-[var(--paper)] text-[var(--ink)] antialiased selection:bg-[var(--haldi-soft)]">
     <div id="root">
-      <!-- Shown until the app's JavaScript has loaded -->
-      <p lang="hi" style="padding: 2rem; font: 700 1.4rem/1.5 system-ui, sans-serif; text-align: center">Drishti khul rahi hai…</p>
+      <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #FBF6EA; color: #2B2118; font-family: system-ui, sans-serif; text-align: center; padding: 2rem;">
+        <div style="width: 72px; height: 72px; border-radius: 20px; background: #F2B01E; display: flex; align-items: center; justify-content: center; font-size: 36px; margin-bottom: 1rem; box-shadow: 0 4px 12px rgba(43,33,24,0.15);">
+          📖
+        </div>
+        <h1 style="font-size: 1.5rem; font-weight: 800; margin: 0 0 0.5rem 0;">BolBahi</h1>
+        <p style="font-size: 1rem; color: #8A7B68; margin: 0;">Munim ji taiyaar ho rahe hain…</p>
+      </div>
     </div>
     <noscript>
-      <p lang="hi" style="padding: 2rem; font: 700 1.4rem/1.5 system-ui, sans-serif; text-align: center">
-        DrishtiPath chalane ke liye JavaScript chahiye. Browser mein JavaScript chalu kijiye.
-      </p>
+      <div style="padding: 2rem; text-align: center; font-family: system-ui, sans-serif;">
+        <p>BolBahi chalane ke liye JavaScript chahiye. Browser settings mein JavaScript chalu kijiye.</p>
+      </div>
     </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>

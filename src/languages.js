@@ -1,4 +1,4 @@
-// The languages Drishti speaks. The screen itself is written in Hinglish, Hindi and English; for
+// The languages BolBahi speaks. The screen itself is written in Hinglish, Hindi and English; for
 // the others the buttons stay in English.
 export const LANGUAGES = [
   { value: 'hinglish', label: 'Hinglish', tag: 'hi-Latn' },

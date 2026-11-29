@@ -1,11 +1,11 @@
 // POST /api/token  {"language": "hinglish", "wake": false}  ->  {"serverUrl", "participantToken", "roomName"}
-// Gives the page a short-lived token for one new room and asks LiveKit to send the Drishti agent to it.
+// Gives the page a short-lived token for one new room and asks LiveKit to send the BolBahi (Munim ji) agent to it.
 import { randomUUID } from 'node:crypto'
 import { RoomAgentDispatch, RoomConfiguration } from '@livekit/protocol'
 import { AccessToken, TrackSource } from 'livekit-server-sdk'
 import { keySet, originAllowed, rateLimiter } from './_guard.js'
 
-const AGENT_NAME = 'drishti-voice-agent'
+const AGENT_NAME = process.env.LIVEKIT_AGENT_NAME || 'bolbahi-voice-agent'
 const LANGUAGES = ['hinglish', 'hi', 'en', 'bn', 'ta', 'te', 'gu', 'kn', 'ml', 'mr', 'pa', 'od']
 const TOKEN_TTL = '10m'
 
@@ -26,13 +26,13 @@ export default async function handler(req, res) {
   const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = process.env
   if (![LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET].every(keySet)) {
     console.error('Voice is not configured: a LIVEKIT_ key is not set')
-    return res.status(503).json({ error: 'Live voice is off: the LiveKit key is not set.' })
+    return res.status(503).json({ error: 'Live voice keys missing. Set LIVEKIT_* in .env to connect to Munim ji.' })
   }
 
   const language = LANGUAGES.includes(req.body?.language) ? req.body.language : 'hinglish'
-  const wake = req.body?.wake === true // the simulated "Hey Drishti"
+  const wake = req.body?.wake === true // the simulated "Hey Munim ji"
   const sessionId = randomUUID()
-  const roomName = `drishti-${sessionId}`
+  const roomName = `bolbahi-${sessionId}`
   const userIdentity = `user-${sessionId}`
 
   try {

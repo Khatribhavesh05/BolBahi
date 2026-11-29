@@ -1,4 +1,4 @@
-"""Every language Drishti can speak: the three that language.py detects, plus the extra ones."""
+"""Every language BolBahi can speak: the three that language.py detects, plus the extra ones."""
 
 import re
 

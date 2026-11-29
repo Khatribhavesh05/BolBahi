@@ -10,10 +10,10 @@ import agent
 from agent import DEFAULT_MAX_CALL_S, max_call_seconds, start_max_call_timer
 
 
-def test_default_is_half_an_hour():
-    assert DEFAULT_MAX_CALL_S == 1800
-    assert max_call_seconds(None) == 1800
-    assert max_call_seconds("") == 1800
+def test_default_is_eight_hours():
+    assert DEFAULT_MAX_CALL_S == 28800
+    assert max_call_seconds(None) == 28800
+    assert max_call_seconds("") == 28800
 
 
 def test_the_setting_overrides_it():

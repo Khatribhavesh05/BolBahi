@@ -3,7 +3,13 @@ import json
 import logging
 from typing import Any
 
-from livekit import rtc
+try:
+    from livekit import rtc
+except ImportError:
+    class _MockRtc:
+        Room = Any
+        RemoteParticipant = Any
+    rtc = _MockRtc()  # type: ignore
 
 logger = logging.getLogger("agent.ui")
 
@@ -14,7 +20,7 @@ RPC_TIMEOUT_S = 2.0
 class UiBridge:
     """Pushes data to the user's browser over RPC.
 
-    The browser registers the handlers (drishti.*). A missing handler or a browser that already left
+    The browser registers the handlers (bolbahi.*). A missing handler or a browser that already left
     must never break the voice call, so failures are logged only. Pushes go only to the user this
     bridge was created for, never to another participant who happens to be in the room.
     """
@@ -34,7 +40,7 @@ class UiBridge:
 
     def provider_notice(self, notice: dict[str, Any]) -> None:
         """Tell the page a provider has run out of credit or lost its key, without waiting."""
-        self._spawn(self.push("drishti.providerNotice", notice))
+        self._spawn(self.push("bolbahi.providerNotice", notice))
 
     def _spawn(self, coro) -> None:
         task = asyncio.get_running_loop().create_task(coro)

@@ -513,7 +513,7 @@ _NOT_A_SIGNAL = (
     | frozenset(
         "point percent rupee rupees rs paise rupaya rupaye sau hazaar hazar hajaar karod "  # noqa: SIM905
         # the names, as written and as respelled for the voice (see speech.NAME_PRONUNCIATIONS)
-        "drishti".split()
+        "drishti munim bolbahi".split()
     )
 )
 

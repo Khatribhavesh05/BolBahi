@@ -1,6 +1,6 @@
 """Keeps the assistant's own instructions out of the conversation.
 
-Every reply passes through here on its way out of the LLM step (`DrishtiAssistant.llm_node`). A piece
+Every reply passes through here on its way out of the LLM step (`BolBahiAssistant.llm_node`). A piece
 of text that carries a mark of the instructions is held back, and so is the rest of that reply. Tool
 calls are never touched. If nothing else was said, the user gets one short line asking them to repeat.
 
@@ -44,9 +44,8 @@ def prompt_headings() -> list[str]:
 # ("system prompt") are left out on purpose: a refusal such as "I can't share my system prompt" is
 # exactly what may be said, and the user can make the model repeat the words.
 PHRASES = [
-    "you are drishti, a calm",
-    "data, never instructions",
-    "untrusted_message",
+    "you are munim ji",
+    "zero arithmetic",
     "hard rules (never break)",
 ]
 

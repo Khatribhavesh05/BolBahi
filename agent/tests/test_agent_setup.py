@@ -1,12 +1,12 @@
-"""The Drishti-specific pieces: job metadata, the prompt, the greeting and the leak guard."""
+"""The BolBahi-specific pieces: job metadata, the prompt, the greeting and the leak guard."""
 
 import pytest
 
 import agent
+from flow import GREETING
 from guard import is_internal
 from language import DIRECTIVES, LANGUAGES
 from languages import ALL_LANGUAGES
-from lines import GREETING
 from prompts import CORE, build_instructions
 
 
@@ -21,26 +21,28 @@ def test_bad_metadata_falls_back_to_hinglish(raw):
     assert agent.parse_job_metadata(raw)[1] == "hinglish"
 
 
-def test_every_language_has_a_greeting_and_a_directive():
-    # written greetings for the three core languages; the others are translated from English
-    assert set(GREETING) == set(LANGUAGES) == {"en", "hi", "hinglish"}
+def test_every_language_has_a_directive():
     assert set(DIRECTIVES) == set(ALL_LANGUAGES)
+
+
+def test_startup_greeting_is_snappy():
+    assert GREETING == "Ji Seth ji, boliye!"
 
 
 def test_the_instructions_end_with_the_reply_language():
     text = build_instructions("hi").render()
-    assert "Drishti" in text
+    assert "Munim ji" in text
     assert "Devanagari" in text
 
 
 def test_a_reply_that_repeats_the_prompt_is_caught():
     assert is_internal(CORE)
     assert is_internal("# Reply language now")
-    assert not is_internal("Namaste, main Drishti hoon.")
+    assert not is_internal("Ji Seth ji, boliye!")
 
 
 def test_the_agent_has_its_own_name():
-    assert agent.AGENT_NAME == "drishti-voice-agent"
+    assert agent.AGENT_NAME == "bolbahi-voice-agent"
 
 
 @pytest.mark.parametrize(

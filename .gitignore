@@ -1,21 +1,31 @@
+# Dependencies & Build artifacts
 node_modules/
 dist/
 .vercel/
-*.log
 
-# keys never go in git
+# Environment files and secrets (never commit)
 .env
+.env.local
 .env.*
 !.env.example
+!agent/.env.example
 
-# names the deployed LiveKit project and agent
+# LiveKit deployment
 agent/livekit.toml
 
-# python
+# Python virtual environment and caches
 .venv/
+agent/.venv/
 __pycache__/
+*/__pycache__/
 *.pyc
 *.egg-info/
+agent/src/*.egg-info/
 .pytest_cache/
 .ruff_cache/
+
+# OS and logs
+.DS_Store
+**/.DS_Store
+*.log
 *.pid

@@ -1,204 +1,211 @@
 @import 'tailwindcss';
+@import '@fontsource/mukta/400.css';
+@import '@fontsource/mukta/600.css';
+@import '@fontsource/mukta/700.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/baloo-2/800.css';
 
 /*
-  Design tokens (Tailwind v4 keeps them here, not in a config file).
-  Colours are CSS variables so light, dark and high contrast share one set of class names.
-  Text pairs are at least 7:1; borders, buttons and the focus ring at least 3:1.
+  BolBahi Kirana Design System Tokens
+  Palette:
+    paper: #FBF6EA (warm app bg)
+    surface: #FFFDF7 (creamy card/slip bg)
+    ink: #2B2118 (deep warm brown text)
+    haldi: #F2B01E (primary haldi golden yellow action/mic)
+    haldi-soft: #FCEBB6 (gentle golden chip/accent)
+    paisa: #1E7A4C (money received, success)
+    mirch: #C8452D (udhaar/baaki, warnings)
+    muted: #8A7B68 (secondary labels)
+    rule: #E6DCC6 (dividers, borders)
 */
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-brand: var(--brand);
-  --color-on-brand: var(--on-brand);
-  --color-primary: var(--primary);
-  --color-on-primary: var(--on-primary);
-  --color-primary-line: var(--primary-line);
-  --color-danger: var(--danger);
-  --color-on-danger: var(--on-danger);
-  --color-danger-line: var(--danger-line);
-  --color-notice: var(--notice);
-  --color-alert: var(--alert);
-  --color-alert-ink: var(--alert-ink);
-  --shadow-card: var(--card-shadow);
-  --shadow-raised: var(--raised-shadow);
-}
-
-@theme {
-  --font-sans: 'Noto Sans', 'Noto Sans Devanagari', system-ui, sans-serif;
-  --text-sm: 1rem; /* 20px: the smallest text used */
-  --text-base: 1rem; /* 18px */
-  --text-lg: 1.125rem;
-  --text-caption: 1.3rem; /* 23px */
-  --text-caption--line-height: 1.6;
-  --text-title: 1.4rem;
-  --text-title--line-height: 1.35;
-  --text-display: 1.9rem;
-  --text-display--line-height: 1.25;
-  --radius-card: 1rem;
-  --radius-control: 0.75rem;
-}
 
 :root {
   color-scheme: light;
-  --bg: #fbf7f0;
-  --surface: #ffffff;
-  --ink: #14163a;
-  --muted: #363a60;
-  --line: #5c6090;
-  --brand: #1d2158;
-  --on-brand: #ffffff;
-  --primary: #ffb02e;
-  --on-primary: #14163a;
-  --primary-line: #14163a;
-  --danger: #9a0f16;
-  --on-danger: #ffffff;
-  --danger-line: #4d0609;
-  --notice: #fff0d1;
-  --alert: #fde8e8;
-  --alert-ink: #6e090e;
-  --focus: #1d2158;
-  --card-shadow: 0 1px 2px rgb(20 22 58 / 0.08), 0 4px 16px rgb(20 22 58 / 0.06);
-  --raised-shadow: 0 6px 0 rgb(20 22 58 / 0.22);
+  --paper: #FBF6EA;
+  --surface: #FFFDF7;
+  --ink: #2B2118;
+  --haldi: #F2B01E;
+  --haldi-soft: #FCEBB6;
+  --haldi-hover: #D99B14;
+  --paisa: #1E7A4C;
+  --paisa-soft: #E8F5EE;
+  --mirch: #C8452D;
+  --mirch-soft: #FBECE9;
+  --muted: #6B5C4C;
+  --rule: #E6DCC6;
+  --shadow-warm: 0 4px 20px -2px rgba(43, 33, 24, 0.08), 0 2px 6px -1px rgba(43, 33, 24, 0.04);
+  --shadow-raised: 0 8px 24px -4px rgba(242, 176, 30, 0.35), 0 4px 10px -2px rgba(43, 33, 24, 0.1);
+  --shadow-mic: 0 10px 28px -4px rgba(242, 176, 30, 0.45), 0 4px 12px 0 rgba(43, 33, 24, 0.12);
+  --font-sans: 'Mukta', system-ui, -apple-system, sans-serif;
+  --font-heading: 'Baloo 2', system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0d0f2b;
-    --surface: #181b42;
-    --ink: #f8f4ea;
-    --muted: #d9d7ec;
-    --line: #9a9dca;
-    --brand: #282d6e;
-    --on-brand: #ffffff;
-    --primary: #ffbe55;
-    --on-primary: #14163a;
-    --primary-line: #ffe2ae;
-    --danger: #ffa29c;
-    --on-danger: #240305;
-    --danger-line: #ffd9d6;
-    --notice: #33290f;
-    --alert: #3d1014;
-    --alert-ink: #ffdcda;
-    --focus: #ffd27d;
-    --card-shadow: none;
-    --raised-shadow: 0 6px 0 rgb(0 0 0 / 0.5);
-  }
-}
-
-/* Chosen with the High contrast button; wins over the system theme. */
 :root[data-contrast='high'] {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #000000;
-  --ink: #ffff00;
-  --muted: #ffff00;
-  --line: #ffff00;
-  --brand: #000000;
-  --on-brand: #ffff00;
-  --primary: #ffff00;
-  --on-primary: #000000;
-  --primary-line: #ffffff;
-  --danger: #ffff00;
-  --on-danger: #000000;
-  --danger-line: #ffffff;
-  --notice: #000000;
-  --alert: #000000;
-  --alert-ink: #ffff00;
-  --focus: #ffffff;
-  --card-shadow: none;
-  --raised-shadow: none;
+  --paper: #000000;
+  --surface: #121212;
+  --ink: #FFFFFF;
+  --haldi: #FFD700;
+  --haldi-soft: #2E2700;
+  --haldi-hover: #FFDF33;
+  --paisa: #00FF66;
+  --paisa-soft: #002B11;
+  --mirch: #FF4444;
+  --mirch-soft: #330000;
+  --muted: #FFFF99;
+  --rule: #FFFF00;
+  --shadow-warm: none;
+  --shadow-raised: none;
+  --shadow-mic: 0 0 0 4px #FFD700;
 }
 
-html {
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 125%; /* 20px, and still follows the browser's own text size */
-  /* keep the focused control clear of the fixed Stop bar */
-  scroll-padding-bottom: 8rem;
+@theme {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-haldi: var(--haldi);
+  --color-haldi-soft: var(--haldi-soft);
+  --color-haldi-hover: var(--haldi-hover);
+  --color-paisa: var(--paisa);
+  --color-paisa-soft: var(--paisa-soft);
+  --color-mirch: var(--mirch);
+  --color-mirch-soft: var(--mirch-soft);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-heading);
 }
 
 body {
-  margin: 0;
   font-family: var(--font-sans);
-  line-height: 1.6;
-  overflow-wrap: anywhere;
+  background-color: var(--paper);
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  padding: 0;
+  font-feature-settings: 'tnum' 1;
 }
 
-/* On a phone the whole page is larger: the base text goes from 20px to about 22px, and every
-   size on the page scales with it. */
-@media (max-width: 640px) {
-  html {
-    font-size: 140%;
+h1, h2, h3, .font-heading {
+  font-family: var(--font-heading);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile press states */
+button:active {
+  transform: scale(0.98);
+}
+
+/* Thermal receipt sawtooth bottom edge */
+.sawtooth-edge {
+  height: 12px;
+  background: 
+    linear-gradient(135deg, var(--surface) 6px, transparent 0) 0 0,
+    linear-gradient(225deg, var(--surface) 6px, transparent 0) 0 0;
+  background-position: left top;
+  background-repeat: repeat-x;
+  background-size: 14px 12px;
+}
+
+/* Animations */
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(30, 122, 76, 0.6);
+  }
+  70% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 16px rgba(30, 122, 76, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(30, 122, 76, 0);
   }
 }
 
-/* Devanagari reads small beside Latin text at the same size. */
-[lang='hi'] {
-  font-size: 1.08em;
-  line-height: 1.75;
-}
-[lang='hi'] [lang='hi'] {
-  font-size: 1em;
+.animate-pulse-ring {
+  animation: pulse-ring 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
 }
 
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-/* On the dark header bar the ring has to be light. */
-.on-brand :focus-visible {
-  outline-color: var(--on-brand);
+@keyframes wave-bar {
+  0%, 100% {
+    height: 8px;
+  }
+  50% {
+    height: 28px;
+  }
 }
 
-/* The talk button's states. Every state also has a text label; motion is extra. */
-@keyframes ring {
-  from {
+.animate-wave-1 {
+  animation: wave-bar 1.1s ease-in-out infinite;
+}
+.animate-wave-2 {
+  animation: wave-bar 0.9s ease-in-out infinite 0.15s;
+}
+.animate-wave-3 {
+  animation: wave-bar 1.2s ease-in-out infinite 0.3s;
+}
+.animate-wave-4 {
+  animation: wave-bar 0.8s ease-in-out infinite 0.45s;
+}
+
+@keyframes bounce-dot {
+  0%, 80%, 100% {
+    transform: scale(0);
+    opacity: 0.3;
+  }
+  40% {
     transform: scale(1);
     opacity: 1;
   }
-  to {
-    transform: scale(1.3);
+}
+
+.animate-dot-1 {
+  animation: bounce-dot 1.2s infinite ease-in-out;
+}
+.animate-dot-2 {
+  animation: bounce-dot 1.2s infinite ease-in-out 0.2s;
+}
+.animate-dot-3 {
+  animation: bounce-dot 1.2s infinite ease-in-out 0.4s;
+}
+
+@keyframes slide-in-line {
+  0% {
     opacity: 0;
+    transform: translateY(-8px) scale(0.98);
   }
-}
-@keyframes wave {
-  50% {
-    transform: scaleY(0.3);
-  }
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-.ring-pulse {
-  animation: ring 1.6s ease-out infinite;
-}
-.wave-bar {
-  animation: wave 0.9s ease-in-out infinite;
-}
-.spinner {
-  animation: spin 1.4s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-/* Windows high contrast removes backgrounds: keep every button outlined. */
-@media (forced-colors: active) {
-  button,
-  .button {
-    border: 2px solid ButtonText;
+.animate-slide-in {
+  animation: slide-in-line 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Print thermal stylesheet (58mm style) */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-receipt {
+    width: 58mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    font-size: 11px !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 }

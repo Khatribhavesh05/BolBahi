@@ -1,7 +1,7 @@
-"""Drishti, the DrishtiPath voice agent: speech in, a reply in the user's language, speech out.
+"""BolBahi, the voice billing and khata agent: speech in, a reply in the user's language, speech out.
 
-Drishti reads and explains documents. What happens to a document, reading aloud
-and the stop command are handled in flow.py.
+Munim ji listens to kirana store owners, adds items to open bills, tracks khata udhaar/jama,
+and speaks fast and natural confirmations.
 """
 
 import asyncio
@@ -35,11 +35,8 @@ from livekit.agents.types import NOT_GIVEN, FlushSentinel
 from livekit.agents.utils import is_given
 from livekit.agents.voice.agent import ModelSettings
 from livekit.agents.voice.generation import update_instructions
-from livekit.plugins import ai_coustics, anthropic, deepgram, google, sarvam, silero
-
-from audiobook import nearest_rate
-from documents import MAX_CHARS, make_document
-from flow import ConversationFlow
+from livekit.plugins import ai_coustics, deepgram, google, sarvam, silero
+from flow import BolBahiFlow
 from guard import guard_reply
 from idle import REMINDER_AFTER_S, IdleWatch
 from language import EXTRA_LANGUAGES, Language
@@ -47,20 +44,21 @@ from languages import ALL_LANGUAGES, SPEAKERS, next_language, speech_tag
 from prompts import build_instructions
 from provider_notice import NoticeOnce
 from provider_notice import classify as classify_error
-from reader import Reader, llm_ask
 from speech import make_speak_transform, speak_transform
 from state import CallState
-from tools.agent_tools import build_tools
+from tools.bolbahi_tools import build_bolbahi_tools
 from tools.stop import is_stop
 from ui import UiBridge
 
 logger = logging.getLogger("agent")
 
-# .env.local first (it wins), then .env; neither overrides a variable already set
+# .env.local first (it wins), then .env; check both local agent dir and repo root
 load_dotenv(".env.local")
 load_dotenv(".env")
+load_dotenv("../.env.local")
+load_dotenv("../.env")
 
-AGENT_NAME = "drishti-voice-agent"
+AGENT_NAME = "bolbahi-voice-agent"
 DEFAULT_LANGUAGE: Language = "hinglish"
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -75,10 +73,8 @@ _IDENTITY = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
 # user who did (a name the page and the agent no longer agree on must not leave a silent call).
 IDENTITY_WAIT_S = 3.0
 
-# A call is closed after this long however it is going: every call spends speech and model minutes,
-# and the page can open one without logging in, so a client that keeps audio flowing must not hold
-# a session open for ever. MAX_CALL_S overrides it; 0 or a bad value falls back to the default.
-DEFAULT_MAX_CALL_S = 30 * 60.0
+# All-day kirana session: default to 8 hours (28,800s)
+DEFAULT_MAX_CALL_S = 8 * 3600.0
 
 def max_call_seconds(raw: str | None) -> float:
     """The longest a call may last, from the MAX_CALL_S setting (seconds)."""
@@ -165,7 +161,7 @@ class StartupTimer:
     def spans(self) -> dict[str, int]:
         return dict(self._spans)
 
-# The join time the team aims for: from the job starting to Drishti being ready to listen. A call
+# The join time the team aims for: from the job starting to Munim ji being ready to listen. A call
 # slower than this is logged as a warning with the step that took longest. JOIN_TARGET_S overrides.
 DEFAULT_JOIN_TARGET_S = 3.0
 
@@ -180,7 +176,7 @@ def join_target_seconds(raw: str | None) -> float:
 def join_report(
     marks: dict[str, int], target_s: float, spans: dict[str, int] | None = None
 ) -> dict[str, object]:
-    """How long Drishti took to be ready to listen ("ready" mark, ms), against the target, and the
+    """How long Munim ji took to be ready to listen ("ready" mark, ms), against the target, and the
     start-up step that took longest: the gap between two marks (the order they were made), or the
     full length of a step that ran beside the others (`spans`), whichever is longer."""
     ready = marks.get("ready")
@@ -239,35 +235,95 @@ def parse_job_metadata(raw: str | None) -> tuple[str, Language]:
     return _CONTROL.sub("", str(data.get("sessionId", "")))[:64], language
 
 
-class VoiceClaude(anthropic.LLM):
-    """Claude with low effort on every request.
+try:
+    from livekit.plugins import anthropic
 
-    Haiku 5.5 defaults to medium effort with adaptive thinking, which adds
-    latency before the first spoken word. The plugin has no init option for it,
-    so it is passed per request.
+    class VoiceClaude(anthropic.LLM):
+        """Claude with low effort on every request.
+
+        Haiku 5.5 defaults to medium effort with adaptive thinking, which adds
+        latency before the first spoken word. The plugin has no init option for it,
+        so it is passed per request.
+        """
+
+        def chat(self, *, extra_kwargs=NOT_GIVEN, **kwargs):
+            extra = {"output_config": {"effort": os.environ.get("LLM_EFFORT", "low")}}
+            if is_given(extra_kwargs):
+                extra.update(extra_kwargs)
+            return super().chat(extra_kwargs=extra, **kwargs)
+except ImportError:
+    anthropic = None
+    VoiceClaude = None
+
+def check_llm_startup(client_factory=None) -> None:
+    """Startup check: make one tiny call to the configured model.
+    Logs a clear error naming the model and fix if it returns 404.
     """
+    provider = os.environ.get("LLM_PROVIDER", "google").lower()
+    model = os.environ.get("LLM_MODEL") or ("gemini-3.8-flash" if provider == "google" else "gpt-4o-mini")
+    if provider == "google":
+        api_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            logger.info("LLM startup check skipped: GOOGLE_API_KEY not set yet.")
+            return
+        try:
+            if client_factory:
+                client = client_factory(api_key=api_key)
+            else:
+                from google import genai
+                client = genai.Client(api_key=api_key)
+            client.models.generate_content(model=model, contents="ping")
+            logger.info("LLM startup check passed: model '%s' is reachable.", model)
+        except Exception as e:
+            err_msg = str(e)
+            if "404" in err_msg or "NOT_FOUND" in err_msg:
+                logger.error(
+                    "========================================================================\n"
+                    "CRITICAL LLM ERROR: Model '%s' returned 404 (Not Found).\n"
+                    "Fix: Use 'gemini-3.8-flash' (set LLM_MODEL=gemini-3.8-flash in .env or .env.local).\n"
+                    "Gemini 2.5 is deprecated and unavailable for new API keys.\n"
+                    "========================================================================",
+                    model,
+                )
+            else:
+                logger.warning("LLM startup check warning for '%s': %s", model, e)
 
-    def chat(self, *, extra_kwargs=NOT_GIVEN, **kwargs):
-        extra = {"output_config": {"effort": os.environ.get("LLM_EFFORT", "low")}}
-        if is_given(extra_kwargs):
-            extra.update(extra_kwargs)
-        return super().chat(extra_kwargs=extra, **kwargs)
 
 def build_llm():
     """Pick the LLM from LLM_PROVIDER (google | anthropic | openai); LLM_MODEL names the model."""
-    provider = os.environ.get("LLM_PROVIDER", "google")
+    provider = os.environ.get("LLM_PROVIDER", "google").lower()
     model = os.environ.get("LLM_MODEL")
     if not model:
-        raise ValueError("LLM_MODEL is not set")
+        model = (
+            "gemini-3.8-flash"
+            if provider == "google"
+            else ("claude-haiku-5-5" if provider == "anthropic" else "gpt-4o-mini")
+        )
     if provider == "google":
-        # No sampling params (temperature, top_p, ...): Gemini 3.x+ rejects them.
-        # Low thinking keeps voice latency down. gemini-3.8-flash rejects "minimal"
-        # (400 INVALID_ARGUMENT); override with LLM_THINKING_LEVEL if that changes.
-        level = os.environ.get("LLM_THINKING_LEVEL", "low")
-        if level == "none":  # models without thinking levels, e.g. gemini-2.5-*
-            return google.LLM(model=model)
-        return google.LLM(model=model, thinking_config={"thinking_level": level})
+        api_key = os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        if api_key and not os.environ.get("GOOGLE_API_KEY"):
+            os.environ["GOOGLE_API_KEY"] = api_key
+        kwargs = {}
+        if api_key:
+            kwargs["api_key"] = api_key
+        # Gemini 2.5 Flash and earlier models require thinking_budget (int) instead of thinking_level
+        if model.startswith("gemini-2.5") or "gemini-2.5" in model:
+            budget_str = os.environ.get("LLM_THINKING_BUDGET", "0")
+            try:
+                budget = int(budget_str)
+            except ValueError:
+                budget = 0
+            kwargs["thinking_config"] = {"thinking_budget": budget}
+        else:
+            level = os.environ.get("LLM_THINKING_LEVEL", "low")
+            if level != "none":
+                kwargs["thinking_config"] = {"thinking_level": level}
+        return google.LLM(model=model, **kwargs)
     if provider == "anthropic":
+        if VoiceClaude is None:
+            raise ImportError(
+                "livekit-plugins-anthropic is not installed. Use LLM_PROVIDER=google (default: gemini-3.8-flash)."
+            )
         # LLM_MODEL=claude-haiku-5-5 is the cheapest current Claude model.
         kwargs = {}
         workspace_id = os.environ.get("ANTHROPIC_WORKSPACE_ID")
@@ -318,7 +374,7 @@ def build_stt(language: Language = DEFAULT_LANGUAGE):
     return sarvam.STT(
         language=stt_tag(language),
         model="saaras:v4",
-        mode="codemix",
+        mode=os.environ.get("STT_MODE", "translit"),
         high_vad_sensitivity=os.environ.get("STT_HIGH_VAD_SENSITIVITY", "true") == "true",
         first_turn_min_speech_frames=_env_int("STT_FIRST_TURN_MIN_SPEECH_FRAMES"),
         min_speech_frames=_env_int("STT_MIN_SPEECH_FRAMES"),
@@ -443,7 +499,7 @@ def build_turn_handling() -> TurnHandlingOptions:
     return TurnHandlingOptions(
         turn_detection="stt",
         endpointing={
-            "min_delay": _env_float("ENDPOINT_MIN_DELAY", 0.4),
+            "min_delay": _env_float("ENDPOINT_MIN_DELAY", 0.9),
             "max_delay": 3.0,
         },
         interruption={
@@ -464,7 +520,7 @@ TTS_TEXT_TRANSFORMS = ["filter_markdown", "filter_emoji", speak_transform]
 
 
 def parse_wake(raw: str | None) -> bool:
-    """True when the page started the call with the simulated "Hey Drishti"."""
+    """True when the page started the call with wake mode."""
     try:
         data = json.loads(raw or "{}")
     except json.JSONDecodeError:
@@ -472,14 +528,53 @@ def parse_wake(raw: str | None) -> bool:
     return isinstance(data, dict) and data.get("wake") is True
 
 
-class DrishtiAssistant(Agent):
-    """The reply language is decided in code, every turn, from the user's latest message and how they
-    have been speaking (see language.contextual_language), and put at the end of the instructions."""
+class BolBahiAssistant(Agent):
+    """Munim ji — kirana accountant assistant with act-first catalog awareness."""
 
-    def __init__(self, state: CallState, flow: ConversationFlow, tools: list[Tool] | None = None) -> None:
+    def __init__(self, state: CallState, flow: BolBahiFlow, tools: list[Tool] | None = None) -> None:
         super().__init__(instructions=build_instructions(state.language), tools=tools or [])
         self._state = state
         self._flow = flow
+        self._snapshot_summary = ""
+
+    def update_catalog_snapshot(self, snapshot: dict) -> None:
+        """Parses live compact snapshot from browser and updates instructions context."""
+        prods = snapshot.get("products", [])
+        custs = snapshot.get("customers", [])
+        bill = snapshot.get("open_bill")
+
+        lines = ["PRODUCTS:"]
+        for p in prods[:25]:
+            p_name = p.get("name", "")
+            p_unit = p.get("unit", "piece")
+            p_price = p.get("price", 0)
+            p_stock = p.get("stock", 0)
+            aliases = ", ".join(p.get("aliases", [])[:4])
+            lines.append(f"- {p_name} (₹{p_price}/{p_unit}, stock: {p_stock}): {aliases}")
+
+        lines.append("\nCUSTOMERS:")
+        for c in custs[:15]:
+            c_name = c.get("name", "")
+            c_bal = c.get("balance", 0)
+            aliases = ", ".join(c.get("aliases", [])[:3])
+            lines.append(f"- {c_name} (balance: ₹{c_bal}): {aliases}")
+
+        if bill and bill.get("items"):
+            b_items = ", ".join(f"{it.get('qty', 1)} {it.get('unit', '')} {it.get('item', '')} (₹{it.get('amount', 0)})" for it in bill.get("items", []))
+            lines.append(f"\nOPEN BILL: Customer: {bill.get('customerName') or 'Walk-in'} | Total: ₹{bill.get('total', 0)} | Items: {b_items}")
+        else:
+            lines.append("\nOPEN BILL: None")
+
+        summary = "\n".join(lines)
+        self._snapshot_summary = summary
+        instructions = build_instructions(self._state.language, summary)
+        self._instructions = instructions
+        try:
+            agent_ctx = self.chat_ctx.copy()
+            update_instructions(agent_ctx, instructions=instructions, add_if_missing=True)
+            asyncio.create_task(self.update_chat_ctx(agent_ctx))
+        except Exception as e:
+            logger.debug("Failed updating chat_ctx instructions: %s", e)
 
     async def llm_node(
         self,
@@ -487,57 +582,67 @@ class DrishtiAssistant(Agent):
         tools: list[Tool],
         model_settings: ModelSettings,
     ) -> AsyncIterable[ChatChunk | str | FlushSentinel]:
-        """The model's reply, minus anything that repeats the assistant's own instructions."""
-        stream = Agent.default.llm_node(self, chat_ctx, tools, model_settings)
-        if asyncio.iscoroutine(stream):
-            stream = await stream
-        if not hasattr(stream, "__aiter__"):
-            if stream is not None:
-                yield stream
-            return
-        names = [t.info.name for t in tools if hasattr(t, "info")]
-        async for item in guard_reply(stream, names, lambda: self._state.language):
-            yield item
+        """The model's reply with transient error retry and leakage protection."""
+        retries = 1
+        while True:
+            try:
+                stream = Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+                if asyncio.iscoroutine(stream):
+                    stream = await stream
+                if not hasattr(stream, "__aiter__"):
+                    if stream is not None:
+                        yield stream
+                    return
+                names = [t.info.name for t in tools if hasattr(t, "info")]
+                async for item in guard_reply(stream, names, lambda: self._state.language):
+                    yield item
+                return
+            except Exception as e:
+                logger.warning("LLM generation exception: %s", e)
+                if retries > 0:
+                    retries -= 1
+                    await asyncio.sleep(0.3)
+                    continue
+                self._flow.ui.provider_notice({
+                    "kind": "error",
+                    "provider": "google",
+                    "service": "llm",
+                    "status": "temporary",
+                    "message": "Ek second, dobara bolein",
+                })
+                yield "Ek second, dobara bolein"
+                return
 
     async def on_user_turn_completed(
         self, turn_ctx: ChatContext, new_message: ChatMessage
     ) -> None:
         state = self._state
         text = new_message.text_content or ""
-        if self._flow.takes(text):
-            # An answer, a dictated reply or a stop: code deals with it and the model does not
-            # reply. It is still added to the history, which an ignored turn is not by itself.
+        if self._flow.handle_turn(text):
             history = self.chat_ctx.copy()
             history.add_message(role="user", content=text)
             await self.update_chat_ctx(history)
-            self._flow.handle_turn(text)
             raise StopResponse()
-        self._flow.handle_turn(text)  # the model's turn: the talk has moved on
         state.last_user_text = text
         language = next_language(text, state.language, state.tally, state.stt_language)
-        if language == state.language:
-            return
-        # Agent.update_instructions() only takes a plain string, which would put the changing
-        # section inside the cached prompt. So the Instructions object goes into the agent's
-        # chat context and this turn's context directly, as the framework does for a string.
-        instructions = build_instructions(language)
-        logger.info("reply language %s -> %s", state.language, language)
-        self._instructions = instructions  # what Agent.update_instructions stores
+        instructions = build_instructions(language, self._snapshot_summary)
+        self._instructions = instructions
         agent_ctx = self.chat_ctx.copy()
         update_instructions(agent_ctx, instructions=instructions, add_if_missing=True)
         await self.update_chat_ctx(agent_ctx)
         update_instructions(turn_ctx, instructions=instructions, add_if_missing=True)
-        # Only after it worked, so a failure is retried on the next turn, not skipped.
         state.language = language
-        self._flow.language_changed(language)
 
     async def use_language(self, language: Language) -> None:
         """The user chose a language (by tool or on the page): change the instructions too."""
-        instructions = build_instructions(language)
+        instructions = build_instructions(language, self._snapshot_summary)
         self._instructions = instructions
         context = self.chat_ctx.copy()
         update_instructions(context, instructions=instructions, add_if_missing=True)
         await self.update_chat_ctx(context)
+
+
+DrishtiAssistant = BolBahiAssistant
 
 
 class UsageLog:
@@ -613,17 +718,23 @@ def start_max_call_timer(ctx, seconds: float) -> asyncio.Task:
     return task
 
 
-# `lk agent dev` keeps no warm worker process, so each call starts one (about 4 s). IDLE_PROCESSES=1
-# in the local .env keeps one ready. Unset, the library default stands (several in production).
+# `lk agent dev` keeps warm worker processes ready (at least 2) so startup latency is sub-second
 _idle = os.environ.get("IDLE_PROCESSES", "").strip()
 server = (
-    AgentServer(num_idle_processes=int(_idle)) if _idle.isdigit() else AgentServer()
+    AgentServer(num_idle_processes=max(2, int(_idle))) if _idle.isdigit() else AgentServer(num_idle_processes=2)
 )
 
 
 def prewarm(proc: JobProcess) -> None:
-    """Load the VAD model before the first call, so it does not delay the greeting."""
+    """Pre-load Silero VAD and audio filters before the first call so a job never waits for process creation."""
+    check_llm_startup()
     proc.userdata["vad"] = build_vad()
+    try:
+        proc.userdata["enhancer"] = ai_coustics.audio_enhancement(
+            model=ai_coustics.EnhancerModel.QUAIL_VF_S
+        )
+    except Exception as e:
+        logger.debug("Enhancer prewarm: %s", e)
 
 
 server.setup_fnc = prewarm
@@ -675,7 +786,7 @@ async def entrypoint(ctx: JobContext):
     stopping: list[asyncio.Task] = []
 
     async def _tell_page_and_close() -> None:
-        await ui.push("drishti.stop", {})  # the page releases the microphone at once
+        await ui.push("bolbahi.stop", {})  # the page releases the microphone at once
         ctx.shutdown(reason="stopped by the user")
 
     def _end_call() -> None:
@@ -704,96 +815,73 @@ async def entrypoint(ctx: JobContext):
         set_voice(stt, tts, code)
         _spawn(assistant.use_language(code))
 
-    flow = ConversationFlow(
-        Reader(llm_ask(llm)),
+    flow = BolBahiFlow(
         say=_say,
+        interrupt=lambda: session.interrupt(force=True),
         language=lambda: state.language,
-        push=ui.send,
-        end=_end_call,
-        change_language=_change_language,
-        set_pace=_set_pace,
-        resume_idle=session.reset_away_timer,
+        ui=ui,
+        end_call=_end_call,
     )
 
-    def _heard_language(code: str) -> None:  # the user's own words changed the reply language
-        set_voice(stt, tts, code)
-        ui.send("drishti.language", {"language": code})
-
-    flow.language_changed = _heard_language
-    assistant = DrishtiAssistant(state, flow, build_tools(flow, lambda: state.last_user_text))
-    idle: IdleWatch | None = None
+    assistant = BolBahiAssistant(state, flow, build_bolbahi_tools(flow.execute_tool))
     ready = asyncio.Event()
 
-    # ---- what the page sends: a document, and its buttons ------------------------------------
+    async def _on_end_session(data: rtc.RpcInvocationData) -> str:
+        _end_call()
+        return "ok"
 
-    async def _load_document(reader: rtc.TextStreamReader) -> None:
-        parts: list[str] = []
-        size = 0
-        async for piece in reader:
-            if size <= MAX_CHARS:  # the rest is read off and dropped
-                parts.append(piece)
-                size += len(piece)
-        sent = reader.info.attributes or {}
-        document = make_document(
-            "".join(parts), sent.get("docType"), sent.get("docId"), sent.get("truncated") == "true"
-        )
-        if document is None:
-            return
-        await ready.wait()
-        if idle is not None:
-            idle.cancel()
-        position = sent.get("position", "")
-        if flow.document is not None:  # a first document waits for the greeting to finish
-            session.interrupt(force=True)
-        flow.load(
-            document,
-            position=int(position) if position.isdigit() else 0,
-            rate=nearest_rate(sent.get("rate")),
-            action=sent.get("action", ""),
-        )
+    ctx.room.local_participant.register_rpc_method("bolbahi.end_session", _on_end_session)
 
-    def _on_document(reader: rtc.TextStreamReader, sender: str) -> None:
-        if sender == user_identity:  # nobody else can give Drishti a document
-            _spawn(_load_document(reader))
+    # Catalog Snapshot listener from browser (LiveKit text stream topic: bolbahi.snapshot)
+    def _on_snapshot_stream(reader: rtc.TextStreamReader, sender_identity: str) -> None:
+        async def _read():
+            try:
+                raw_text = await reader.read_all()
+                if not raw_text:
+                    return
+                data = json.loads(raw_text)
+                assistant.update_catalog_snapshot(data)
+            except Exception as e:
+                logger.warning("Error reading bolbahi.snapshot: %s", e)
+        asyncio.create_task(_read())
 
-    async def _on_control(data: rtc.RpcInvocationData) -> str:
-        if data.caller_identity != user_identity:
-            return "ignored"
-        await ready.wait()
+    ctx.room.register_text_stream_handler("bolbahi.snapshot", _on_snapshot_stream)
+
+    # RPC Snapshot fallback
+    async def _on_set_snapshot(data: rtc.RpcInvocationData) -> str:
         try:
-            request = json.loads(data.payload or "{}")
-            action = request.get("action")
-        except (json.JSONDecodeError, AttributeError):
-            return "ignored"
-        if idle is not None:
-            idle.cancel()
-        if action == "language":
-            code = request.get("language")
-            if code not in ALL_LANGUAGES:
-                return "ignored"
-            session.interrupt(force=True)
-            flow.set_language(code)
+            payload = json.loads(data.payload or "{}")
+            assistant.update_catalog_snapshot(payload)
             return "ok"
-        if action in ("explain", "read", "scam", "unclear"):
-            session.interrupt(force=True)
-        return "ok" if flow.control(action) else "ignored"
+        except Exception as e:
+            return json.dumps({"error": str(e)})
 
-    ctx.room.register_text_stream_handler("drishti.document", _on_document)
-    ctx.room.local_participant.register_rpc_method("drishti.control", _on_control)
+    ctx.room.local_participant.register_rpc_method("bolbahi.set_snapshot", _on_set_snapshot)
 
-    async def _close_flow() -> None:
-        flow.close()
+    # Typed Turn RPC for debug tooling (?debug=1 without STT)
+    async def _on_text_turn(data: rtc.RpcInvocationData) -> str:
+        try:
+            payload = json.loads(data.payload or "{}")
+            text = payload.get("text", "").strip()
+            if text:
+                logger.info("Executing text turn from debug UI: %s", text)
+                await session.generate_reply(user_input=text)
+                return "ok"
+        except Exception as e:
+            logger.error("Error executing text turn: %s", e)
+            return json.dumps({"error": str(e)})
+        return "empty"
 
-    ctx.add_shutdown_callback(_close_flow)
+    ctx.room.local_participant.register_rpc_method("bolbahi.text_turn", _on_text_turn)
 
     @session.on("user_input_transcribed")
     def _on_transcribed(ev):
         if not ev.is_final:
             return
         state.stt_language = str(ev.language) if ev.language else None
-        # A short "ruko" over Drishti's voice may not be taken as a turn of its own: act at once.
+        # "ruko" interrupts speech only, keeping session alive
         if session.agent_state == "speaking" and is_stop(ev.transcript):
-            flow.stop()
+            flow.ruko()
 
     usage = UsageLog()
 
@@ -827,53 +915,31 @@ async def entrypoint(ctx: JobContext):
         )
         ui.provider_notice(notice)
 
-    async def _say_and_wait(text: str) -> None:
-        if state.language in EXTRA_LANGUAGES:
-            text = await flow.reader.translate(text, state.language) or text
-        await session.say(text).wait_for_playout()
-
-    # Quiet user: a reminder after a few seconds, then hang up if nothing comes (see idle.py).
-    idle = IdleWatch(
-        _say_and_wait,
-        lambda: ctx.shutdown(reason="idle timeout"),
-        language=lambda: "en" if state.language in EXTRA_LANGUAGES else state.language,
-    )
-
-    async def _stop_idle() -> None:
-        idle.cancel()
-
-    ctx.add_shutdown_callback(_stop_idle)
-
-    @session.on("user_state_changed")
-    def _on_user_state(ev: UserStateChangedEvent):
-        if flow.busy or flow.stopped:
-            idle.cancel()  # the flow has its own time limit for an answer
-            return
-        idle.on_user_state(ev.new_state)
-
+    # Quiet all-day kirana session: default to 8 hours (28,800s), no idle check-in reminders
     start_max_call_timer(ctx, max_call_seconds(os.getenv("MAX_CALL_S")))
+
+    enhancer = ctx.proc.userdata.get("enhancer")
+    audio_input_opts = (
+        room_io.AudioInputOptions(noise_cancellation=enhancer)
+        if enhancer
+        else room_io.AudioInputOptions()
+    )
 
     await session.start(
         agent=assistant,
         room=ctx.room,
-        # Nothing of the call is recorded: it can hold private documents (SYSTEM_DESIGN.md)
         record=False,
         room_options=room_io.RoomOptions(
             participant_identity=user_identity,
-            text_input=False,  # voice only: nothing typed reaches the model
+            text_input=True,  # enabled for debug UI testing
             text_output=text_output_options(),
-            audio_input=room_io.AudioInputOptions(
-                noise_cancellation=ai_coustics.audio_enhancement(
-                    model=ai_coustics.EnhancerModel.QUAIL_VF_S
-                ),
-            ),
+            audio_input=audio_input_opts,
         ),
     )
     timings.mark("ready")
     log_join_time(timings, os.getenv("JOIN_TARGET_S"))
-    opening = "wake" if parse_wake(ctx.job.metadata) else "greeting"
-    flow.speak(opening)
-    ready.set()  # a document or button press that arrived early is dealt with after the greeting
+    # The agent is silent until the owner speaks (no spoken greeting, no wake phrase)
+    ready.set()
 
 
 if __name__ == "__main__":

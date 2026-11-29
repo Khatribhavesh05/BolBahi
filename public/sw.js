@@ -1,7 +1,16 @@
 // The offline copy of the app's own files, so it opens with no network. Voice, documents, the
 // emergency numbers and the API always go to the network; nothing a person said is cached.
-const VERSION = 'drishti-v2'
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png']
+const VERSION = 'bolbahi-v1'
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/assets/icon.webp',
+  '/assets/kirana_art.webp',
+  '/assets/paper_texture.webp',
+  '/assets/whatsapp_doodle.webp',
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()))

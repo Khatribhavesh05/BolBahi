@@ -1,121 +1,48 @@
-"""Stand-ins for the voice and the model, so the flow can be driven without either."""
+"""Fakes and test harness for BolBahi voice agent and Munim ji flow."""
 
 import asyncio
+from typing import Any
 
-from documents import make_document
-from flow import ConversationFlow
-from reader import Reader
-
-BILL = (
-    "Bijli Vitran Nigam. Electricity bill for April. Amount due: Rs. 1,240. "
-    "Pay by 15 May at any counter. Consumer number 884211."
-)
-SCAM = "Your account will be blocked today. Send your OTP 445566 now at http://bad.example/kyc"
-MEDICINE = "Paracetamol Tablets IP 500 mg. Dosage: as directed by the physician. Mfg 01/2026 Exp 12/2027. Batch No A12."
+from flow import BolBahiFlow
 
 
-class Speech:
-    def __init__(self, source, record):
-        self.source, self.record = source, record
-        self.text = source if isinstance(source, str) else None
-        self.interrupted, self._done, self._callbacks = False, False, []
+class FakeUi:
+    def __init__(self, rpc_handler=None):
+        self.rpc_handler = rpc_handler or self.default_rpc
+        self.calls = []
 
-    def done(self):
-        return self._done
+    async def default_rpc(self, method: str, data: dict[str, Any]) -> str:
+        return '{"ok": true, "spoken_hint": "Ho gaya"}'
 
-    def add_done_callback(self, callback):
-        if self._done:
-            callback(self)
-        else:
-            self._callbacks.append(callback)
+    async def ask(self, method: str, data: dict[str, Any], timeout_s: float = 8.0) -> str:
+        self.calls.append((method, data))
+        return await self.rpc_handler(method, data)
 
-    def interrupt(self, force=False):
-        self.finish(interrupted=True)
-
-    async def words(self):
-        if self.text is None:
-            self.text = "".join([piece async for piece in self.source]).strip()
-        return self.text
-
-    def finish(self, interrupted=False):
-        if self._done:
-            return
-        self.interrupted, self._done = interrupted, True
-        for callback in self._callbacks:
-            callback(self)
+    def send(self, method: str, data: dict[str, Any]) -> None:
+        self.calls.append((method, data))
 
 
-class Model:
-    """Answers each kind of document request with a set value; records what it was sent."""
+class FakeCall:
+    def __init__(self, rpc_handler=None):
+        self.said = []
+        self.interrupted = 0
+        self.ended = 0
+        self.language = "hinglish"
+        self.ui = FakeUi(rpc_handler)
 
-    def __init__(self, **answers):
-        self.answers = {"explain": "Bijli ka bill hai, 1240 rupaye.", "scam": '{"flags": []}', **answers}
-        self.requests = []
-        self.gate = None  # set to an Event to hold requests back
-
-    async def __call__(self, system, user):
-        self.requests.append((system, user))
-        if self.gate is not None:
-            await self.gate.wait()
-        for start, kind in (
-            ("Explain the document", "explain"),
-            ("Answer the question", "answer"),
-            ('Reply with JSON only: {"flags"', "scam"),
-            ('Reply with JSON only: {"name"', "medicine"),
-            ("Translate the text", "translate"),
-        ):
-            if system.startswith(start):
-                value = self.answers.get(kind)
-                if callable(value):
-                    value = value(system, user)
-                if value is None:
-                    raise RuntimeError("model unavailable")
-                return value
-        raise AssertionError(system)
-
-
-class Call:
-    def __init__(self, language="hinglish", timeout_s=30.0, **answers):
-        self.language = language
-        self.said, self.pushed, self.paces, self.ended, self.idle = [], [], [], 0, 0
-        self.model = Model(**answers)
-        self.flow = ConversationFlow(
-            Reader(self.model),
+        self.flow = BolBahiFlow(
             say=self._say,
+            interrupt=self._interrupt,
             language=lambda: self.language,
-            push=lambda method, payload: self.pushed.append((method, payload)),
-            end=self._end,
-            change_language=self._change,
-            set_pace=self.paces.append,
-            resume_idle=self._idle,
-            timeout_s=timeout_s,
+            ui=self.ui,
+            end_call=self._end,
         )
 
-    def _say(self, source, record):
-        self.said.append(Speech(source, record))
-        return self.said[-1]
+    def _say(self, text, record=True):
+        self.said.append(text)
 
-    def _change(self, code):
-        self.language = code
+    def _interrupt(self):
+        self.interrupted += 1
 
     def _end(self):
         self.ended += 1
-
-    def _idle(self):
-        self.idle += 1
-
-    def load(self, text=BILL, **options):
-        self.flow.load(make_document(text), **options)
-
-    async def settle(self):
-        for _ in range(5):
-            await asyncio.sleep(0)
-        if self.flow._task is not None:
-            await asyncio.wait([self.flow._task])
-        await asyncio.sleep(0)
-
-    async def last(self):
-        return await self.said[-1].words()
-
-    def pushes(self, method):
-        return [payload for name, payload in self.pushed if name == method]
