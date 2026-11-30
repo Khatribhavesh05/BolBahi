@@ -586,31 +586,5 @@ screen, prompt, tool and the data model were rebuilt for kirana billing.
 The earlier project is preserved in this repository's history under the
 tag `drishtipath-final`.
 
-## 📖 Glossary
-
-  -----------------------------------------------------------------------
-  Term                                Meaning
-  ----------------------------------- -----------------------------------
-  **Kirana**                          Neighbourhood grocery store
-
-  **Udhaar**                          Credit: goods now, payment later
-
-  **Khata**                           Account book / ledger
-
-  **Bahi**                            The traditional bound ledger;
-                                      "BolBahi" = speak the ledger
-
-  **Munim**                           The old-style shop accountant; our
-                                      assistant is "Munim ji"
-
-  **Bas**                             "That's enough / done"
-
-  **Aata / Cheeni / Dal**             Wheat flour / sugar / lentils
-
-  **Paav / Dedh**                     A quarter (of a kilo) / one and a
-                                      half
-  -----------------------------------------------------------------------
-
-------------------------------------------------------------------------
 
 **BolBahi · Run your kirana shop by talking · Team ICARUS**
