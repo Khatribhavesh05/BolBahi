@@ -1,5 +1,3 @@
-::: {align="center"}
-`<img src="public/assets/icon.webp" width="110" alt="BolBahi logo" />`{=html}
 
 # BolBahi
 
